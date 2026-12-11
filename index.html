@@ -497,6 +497,7 @@ const PETALS = (() => {
 const STAMP = `<svg class="stamp" viewBox="0 0 200 200" role="img" aria-label="참 잘했어요" fill="none" stroke="currentColor"><path stroke-width="5" d="${PETALS}"/><circle cx="100" cy="100" r="72" stroke-width="2"/><g fill="currentColor" stroke="none" text-anchor="middle" style="font-family:var(--word);font-weight:700"><text x="100" y="90" font-size="46">참</text><text x="100" y="132" font-size="33">잘했어요</text></g></svg>`;
 
 function winView() {
+  const hints = Number(G().hints) || 0; // 방장 기기가 보낸 값이라 숫자만 받는다
   const g = G(), n = g.hist.length - 1, ex = g.path ? g.path.length - 1 : 0;
   const more = !ex ? "" : n < ex ? ` 예시보다 ${ex - n}번 빨라요.` : n === ex ? " 예시와 같은 횟수예요." : ` 예시는 ${ex}번이에요.`;
   return `<div class="play win">
@@ -506,7 +507,7 @@ function winView() {
     </section>
     <aside class="side">${STAMP}
       <div><h1 class="call">${esc(g.goal)}</h1>
-      <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${g.hints ? ` 힌트는 ${g.hints}번 썼어요.` : ""}</p></div>
+      <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${hints ? ` 힌트는 ${hints}번 썼어요.` : ""}</p></div>
       ${R && !R.host ? `<p class="msg">방장이 다음 문제를 고를 때까지 기다려 주세요.</p>` : ""}
       <div class="acts">
         ${R && !R.host ? "" : `<button class="btn big main" data-do="home">다른 문제 고르기</button>
