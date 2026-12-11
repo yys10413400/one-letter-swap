@@ -129,6 +129,28 @@ input.cell::placeholder { color: #dde4e8; }
 .jamo button { min-width: 40px; height: 44px; padding: 0 4px; border: 1px solid var(--frame-dark); border-radius: 8px; background: #fff; font-size: 1.12rem; }
 .jamo button[aria-pressed=true] { background: var(--red); border-color: var(--red); color: #fff; }
 
+/* 각자 기기로 */
+.modes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.modes button { flex: 1 1 220px; min-height: 76px; padding: 10px 18px; text-align: left; border: 3px solid var(--line); border-radius: 14px; background: #fff; color: var(--soft); }
+.modes b { display: block; font-size: 1.2rem; color: var(--ink); }
+.modes button[aria-pressed=true] { border-color: var(--blue); }
+.lobby { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: center; }
+.lobby h1 { font-size: 1.15rem; }
+.lobby .code { font: 700 clamp(4rem, 13vw, 8rem)/1 var(--hand); color: var(--blue); letter-spacing: .04em; }
+.lobby .qr { width: clamp(150px, 20vw, 220px); }
+.lobby .qr svg { display: block; width: 100%; height: auto; }
+.lobby > div:first-child { flex: 1 1 300px; }
+.magnet.on { opacity: 1; }
+.magnet.off { opacity: .4; text-decoration: line-through; }
+.magnet button { border: 0; background: none; margin: -4px -10px -4px 2px; width: 38px; height: 34px; font-size: 1.1rem; }
+.cell.ghost { border-color: var(--red) !important; animation: wipe .28s ease-out; color: #dde4e8; }
+.call.mine { color: var(--red); }
+.wait { text-align: center; padding: 8vh 20px; }
+.wait p { margin: 10px 0 24px; font-size: 1.2rem; font-weight: 600; }
+.wait .magnets { justify-content: center; }
+.tag { align-self: center; padding: 0 10px; font-weight: 600; }
+#net { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 20px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; z-index: 5; }
+
 /* 성공 */
 .win { text-align: center; position: relative; }
 .stamp {
@@ -154,6 +176,7 @@ input.cell::placeholder { color: #dde4e8; }
 </head>
 <body>
 <main id="app"></main>
+<p id="net" role="status" hidden></p>
 
 <script id="words">
 // 문제는 "시작 말, ..., 목표 말" 차례로 적은 예시 길입니다. 이웃한 말은 꼭 한 글자만 달라야 합니다.
@@ -207,7 +230,7 @@ const josa = (w, withJong, without) => {
   return jong === 0 || (withJong === "으로" && jong === 8) ? without : withJong;
 };
 
-let S = { screen: "home", names: ["", "", ""], tab: "쉬움", custom: [], game: null };
+let S = { screen: "home", names: ["", "", ""], tab: "쉬움", custom: [], game: null, mode: "one", myName: "" };
 try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || "{}") }; } catch {}
 const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch {} };
 
@@ -225,15 +248,18 @@ function findRoute(from, goal, banned = []) {
   return null;
 }
 
-const G = () => S.game;
-const word = () => G().hist[G().hist.length - 1].w;
-const tried = () => { const w = [...word()]; w[G().edit] = G().val; return w.join(""); };
+let R = null;        // 각자 기기로 할 때의 방 (room.js)
+let joinCode = "";   // 주소나 QR로 받은 방 번호
+const RDO = {};      // 방에서만 다르게 움직이는 버튼
+const G = () => R ? R.view : S.game;
+const word = (g = G()) => g.hist[g.hist.length - 1].w;
+const tried = (g = G()) => { const w = [...word(g)]; w[g.edit] = g.val; return w.join(""); };
 const player = i => G().players[i];
 
 /* ---------- 화면 그리기 ---------- */
 function render(focus) {
   save();
-  $app.innerHTML = S.screen === "play" && G() ? (G().won ? winView() : playView()) : homeView();
+  $app.innerHTML = R ? roomView() : joinCode ? homeView() : S.screen === "play" && G() ? (G().won ? winView() : playView()) : homeView();
   const el = focus && $app.querySelector(focus);
   if (el) el.focus({ preventScroll: focus === "#call" });
 }
@@ -241,20 +267,40 @@ function render(focus) {
 const styleOf = i => `--c:${COLORS[i % 8][0]};--t:${COLORS[i % 8][1]}`;
 
 function homeView() {
-  const mine = S.tab === "직접 만들기";
-  const list = mine ? S.custom : PUZZLES[S.tab];
+  const room = !!joinCode || S.mode === "room";
   return `<div class="board">
     <h1 class="title">한 글자씩 바꾸기</h1>
     <p class="lead">돌아가며 한 글자만 바꿔서 시작 말을 목표 말로 만들어요. 바꾼 말이 말이 되는지는 다 함께 정해요.</p>
-    <section class="section"><h2>누가 하나요?</h2>
+    ${joinCode ? "" : `<div class="modes">
+      <button data-do="mode" data-v="one" aria-pressed="${!room}"><b>기기 하나로</b>한 화면을 보며 돌아가며 해요</button>
+      <button data-do="mode" data-v="room" aria-pressed="${room}"><b>각자 기기로</b>방 번호로 모여서 투표해요</button></div>`}
+    ${room ? roomForm() : `<section class="section"><h2>누가 하나요?</h2>
       <div class="names">
         ${S.names.map((n, i) => `<div class="name" style="${styleOf(i)}">
           <input data-name="${i}" value="${esc(n)}" maxlength="8" placeholder="${i + 1}번" aria-label="${i + 1}번 이름" autocomplete="off">
           <button data-do="delName" data-v="${i}" aria-label="${i + 1}번 빼기" ${S.names.length < 2 ? "disabled" : ""}>×</button></div>`).join("")}
         ${S.names.length < 8 ? `<button class="btn" data-do="addName">사람 추가</button>` : ""}
       </div>
-    </section>
-    <section class="section"><h2>어떤 문제를 풀까요?</h2>
+    </section>${puzzleSection()}`}</div>`;
+}
+
+function roomForm() {
+  return `<form class="section" id="roomForm">
+    <div class="make"><label>내 이름<input name="n" value="${esc(S.myName)}" maxlength="8" autocomplete="off"></label>
+      <label>방 번호<input name="c" value="${esc(joinCode)}" maxlength="5" inputmode="numeric" autocomplete="off"></label>
+      <button class="btn main">방에 들어가기</button></div>
+    <p class="note" id="roomNote" role="status"></p>
+    ${joinCode ? `<button type="button" class="btn" data-do="noJoin">첫 화면으로</button>` : `<h2>방이 없다면 새로 만드세요</h2>
+    <div class="names"><button type="button" class="btn" data-do="makeRoom" data-v="play">방 만들고 나도 하기</button>
+      <button type="button" class="btn" data-do="makeRoom" data-v="show">큰 화면용 방 만들기</button></div>
+    <p class="lead">큰 화면용은 선생님이 칠판에 띄울 때 써요. 이름 없이 만들고, 놀이에는 끼지 않아요.</p>`}
+  </form>`;
+}
+
+function puzzleSection() {
+  const mine = S.tab === "직접 만들기";
+  const list = mine ? S.custom : PUZZLES[S.tab];
+  return `<section class="section"><h2>어떤 문제를 풀까요?</h2>
       <div class="tabs">${[...Object.keys(PUZZLES), "직접 만들기"].map(t => `<button data-do="tab" data-v="${t}" aria-pressed="${t === S.tab}">${t}</button>`).join("")}</div>
       ${mine ? `<form class="make" id="make">
         <label>시작 말<input name="s" maxlength="12" autocomplete="off"></label>
@@ -265,11 +311,11 @@ function homeView() {
         return `<li><button class="pick" data-do="start" data-v="${i}"><b>${w[0]}</b><span aria-label="에서">→</span><b class="goal">${w[w.length - 1]}</b>${mine ? "" : `<small>예시 ${w.length - 1}번</small>`}</button>${mine ? `<button class="del" data-do="delPuzzle" data-v="${i}">삭제</button>` : ""}</li>`;
       }).join("")}</ul>
       ${mine && !list.length ? `<p class="empty">글자 수가 같은 두 낱말을 적으면 여기에 문제가 생겨요.</p>` : ""}
-    </section></div>`;
+    </section>`;
 }
 
 function trail(hist, withNames) {
-  return `<ol class="trail" aria-label="지나온 말">${hist.map(h => `<li>${[...h.w].map((c, i) => i === h.i ? `<i>${c}</i>` : c).join("")}${withNames && h.by != null ? `<small>${esc(player(h.by))}</small>` : ""}</li>`).join("")}</ol>`;
+  return `<ol class="trail" aria-label="지나온 말">${hist.map(h => `<li>${[...h.w].map((c, i) => i === h.i ? `<i>${esc(c)}</i>` : esc(c)).join("")}${withNames && h.by != null ? `<small>${esc(player(h.by))}</small>` : ""}</li>`).join("")}</ol>`;
 }
 
 function playView() {
@@ -319,43 +365,76 @@ function winView() {
   const more = !ex ? "" : n < ex ? ` 예시보다 ${ex - n}번 빨라요!` : n === ex ? " 예시와 같은 횟수예요." : ` 예시는 ${ex}번이에요.`;
   return `<div class="board win">
     <p class="stamp">성공!</p>
-    <h1 class="word">${g.goal}</h1>
+    <h1 class="word">${esc(g.goal)}</h1>
     <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${g.hints ? ` 힌트는 ${g.hints}번 썼어요.` : ""}</p>
     ${trail(g.hist, true)}
     ${g.showPath ? `<p class="msg">예시 길</p>${trail(g.path.map((w, i) => ({ w, i: i ? diff(g.path[i - 1], w)[0] : null })))}` : ""}
+    ${R && !R.host ? `<p class="msg">방장이 다음 문제를 고를 때까지 기다려 주세요.</p>` : ""}
     <div class="acts">
-      <button class="btn main" data-do="home">다른 문제 고르기</button>
-      <button class="btn" data-do="again">같은 문제 다시</button>
+      ${R && !R.host ? `<button class="btn" data-do="close">나가기</button>` : `<button class="btn main" data-do="home">다른 문제 고르기</button>
+      <button class="btn" data-do="again">같은 문제 다시</button>`}
       ${g.path && !g.showPath ? `<button class="btn" data-do="path">예시 길 보기</button>` : ""}
     </div></div>`;
 }
 
 /* ---------- 놀이 규칙 ---------- */
+const newGame = (start, goal, path, players) => ({ goal, path, players, turn: 0, hist: [{ w: start, i: null, by: null }], edit: null, val: "", judge: false, panel: false, hints: 0, hint: null, msg: "", won: false });
 function begin(start, goal, path) {
-  S.game = { goal, path, players: S.names.map((n, i) => n.trim() || `${i + 1}번`), turn: 0, hist: [{ w: start, i: null, by: null }], edit: null, val: "", judge: false, panel: false, hints: 0, hint: null, msg: "", won: false };
+  S.game = newGame(start, goal, path, S.names.map((n, i) => n.trim() || `${i + 1}번`));
   S.screen = "play";
   render("#call"); scrollTo(0, 0);
 }
-const stopEdit = () => Object.assign(G(), { edit: null, val: "", judge: false });
-const nextTurn = () => { const g = G(); g.turn = (g.turn + 1) % g.players.length; g.hint = null; };
-
+function pickPuzzle(v) {
+  const mine = S.tab === "직접 만들기", p = (mine ? S.custom : PUZZLES[S.tab])[+v].split(" ");
+  return [p[0], p[p.length - 1], mine ? null : p];
+}
+const stopEdit = (g = G()) => Object.assign(g, { edit: null, val: "", judge: false });
+// on: 지금 연결된 사람 (없으면 모두)
+function nextTurn(g = G(), on = null) {
+  const n = g.players.length;
+  for (let k = 1; k <= n; k++) if (!on || on[(g.turn + k) % n]) { g.turn = (g.turn + k) % n; break; }
+  g.hint = null;
+}
+// 쓸 수 없는 글자면 까닭을 돌려준다
+function writeError(g, i, val) {
+  if (!isSyl(val)) return "완성된 한글 한 글자를 적어 주세요.";
+  const old = word(g)[i], t = [...word(g)].map((c, k) => k === i ? val : c).join("");
+  if (val === old) return `지금과 같은 글자예요. ‘${old}’${josa(old, "이", "가")} 아닌 글자를 적어 주세요.`;
+  if (g.hist.some(h => h.w === t)) return `‘${t}’${josa(t, "은", "는")} 이미 나온 말이에요. 다른 글자를 적어 주세요.`;
+  return "";
+}
+function commit(g, on) {
+  g.hist.push({ w: tried(g), i: g.edit, by: g.turn });
+  stopEdit(g); g.msg = "";
+  if (word(g) === g.goal) g.won = true; else nextTurn(g, on);
+}
+function undoStep(g) {
+  const h = g.hist.pop();
+  stopEdit(g); g.turn = h.by; g.hint = null; g.msg = `‘${h.w}’${josa(h.w, "을", "를")} 지웠어요.`;
+}
+function giveHint(g) {
+  const now = word(g);
+  if (g.hint) { g.msg = `‘${g.hint}’${josa(g.hint, "은", "는")} 어때요?`; return; }
+  const r = findRoute(now, g.goal, g.hist.slice(0, -1).map(h => h.w));
+  if (!r) {
+    g.msg = g.hist.length > 1 ? "여기서 가는 길은 앱도 몰라요. 되돌리기를 하거나 새 길을 찾아보세요." : "이 문제는 앱도 길을 몰라요. 함께 찾아보세요.";
+    return;
+  }
+  g.hint = r[1]; g.hints++;
+  const i = diff(now, r[1])[0];
+  g.msg = `${i + 1}번째 글자 ‘${now[i]}’${josa(now[i], "을", "를")} 바꿔 보세요. 더 필요하면 힌트를 한 번 더 누르세요.`;
+}
 function accept() {
-  const g = G();
-  g.hist.push({ w: tried(), i: g.edit, by: g.turn });
-  stopEdit(); g.msg = "";
-  if (word() === g.goal) g.won = true; else nextTurn();
-  render("#call");
-  if (g.won) scrollTo(0, 0);
+  commit(G()); render("#call");
+  if (G().won) scrollTo(0, 0);
 }
 
 const DO = {
   addName() { S.names.push(""); render(`[data-name="${S.names.length - 1}"]`); },
   delName(v) { S.names.splice(+v, 1); render(); },
   tab(v) { S.tab = v; render(`[data-v="${v}"]`); },
-  start(v) {
-    const p = (S.tab === "직접 만들기" ? S.custom : PUZZLES[S.tab])[+v].split(" ");
-    begin(p[0], p[p.length - 1], S.tab === "직접 만들기" ? null : p);
-  },
+  mode(v) { S.mode = v; render(`[data-v="${v}"]`); },
+  start(v) { begin(...pickPuzzle(v)); },
   delPuzzle(v) { S.custom.splice(+v, 1); render(); },
   edit(v) { Object.assign(G(), { edit: +v, val: "", msg: "" }); render("#ink"); },
   cancel() { stopEdit(); G().msg = ""; render("#call"); },
@@ -367,41 +446,28 @@ const DO = {
     render(`[data-v="${v}"]`);
   },
   done() {
-    const g = G();
-    if (!isSyl(g.val)) { g.msg = "완성된 한글 한 글자를 적어 주세요."; return render("#ink"); }
-    const old = word()[g.edit], t = tried();
-    if (g.val === old) { g.msg = `지금과 같은 글자예요. ‘${old}’${josa(old, "이", "가")} 아닌 글자를 적어 주세요.`; g.val = ""; return render("#ink"); }
-    if (g.hist.some(h => h.w === t)) { g.msg = `‘${t}’${josa(t, "은", "는")} 이미 나온 말이에요. 다른 글자를 적어 주세요.`; g.val = ""; return render("#ink"); }
-    if (t === g.goal) return accept();
+    const g = G(), err = writeError(g, g.edit, g.val);
+    if (err) { g.msg = err; g.val = ""; return render("#ink"); }
+    if (tried() === g.goal) return accept();
     g.judge = true; g.msg = ""; render("#call");
   },
   yes() { accept(); },
   no() { Object.assign(G(), { judge: false, val: "" }); render("#ink"); },
-  undo() { const g = G(), h = g.hist.pop(); g.turn = h.by; g.hint = null; g.msg = `‘${h.w}’${josa(h.w, "을", "를")} 지웠어요.`; render("#call"); },
+  undo() { undoStep(G()); render("#call"); },
   pass() { nextTurn(); G().msg = ""; render("#call"); },
-  hint() {
-    const g = G(), now = word();
-    if (!g.hint) {
-      const r = findRoute(now, g.goal, g.hist.slice(0, -1).map(h => h.w));
-      if (!r) {
-        g.msg = g.hist.length > 1 ? "여기서 가는 길은 앱도 몰라요. 되돌리기를 하거나 새 길을 찾아보세요." : "이 문제는 앱도 길을 몰라요. 함께 찾아보세요.";
-        return render("#call");
-      }
-      g.hint = r[1]; g.hints++;
-      const i = diff(now, r[1])[0];
-      g.msg = `${i + 1}번째 글자 ‘${now[i]}’${josa(now[i], "을", "를")} 바꿔 보세요. 더 필요하면 힌트를 한 번 더 누르세요.`;
-    } else g.msg = `‘${g.hint}’${josa(g.hint, "은", "는")} 어때요?`;
-    render("#call");
-  },
+  hint() { giveHint(G()); render("#call"); },
   home() { S.screen = "home"; S.game = null; render(); scrollTo(0, 0); },
   again() { begin(G().hist[0].w, G().goal, G().path); },
   path() { G().showPath = true; render("#call"); }
 };
 
+const needNet = () => { const n = document.getElementById("roomNote"); if (n) n.textContent = "각자 기기로 하려면 인터넷에 연결한 뒤 새로고침해 주세요."; };
+const act = (d, v) => ((R && RDO[d]) || DO[d] || RDO[d] || needNet)(v);
+
 /* ---------- 입력 ---------- */
 $app.addEventListener("click", e => {
   const b = e.target.closest("[data-do]");
-  if (b && !b.disabled) DO[b.dataset.do](b.dataset.v);
+  if (b && !b.disabled) act(b.dataset.do, b.dataset.v);
 });
 
 let sendAfter = false; // 한글 조합 중에 Enter를 누르면 조합이 끝난 뒤 넘긴다
@@ -412,6 +478,7 @@ function readInk(el) {
 }
 $app.addEventListener("input", e => {
   const t = e.target;
+  if (t.name === "n") { S.myName = t.value; save(); }
   if (t.dataset.name != null) { S.names[+t.dataset.name] = t.value; save(); }
   if (t.id === "ink") { if (!e.isComposing) t.value = [...t.value.trim()][0] || ""; readInk(t); }
 });
@@ -421,18 +488,19 @@ $app.addEventListener("compositionend", e => {
   setTimeout(() => {
     if (!t.isConnected) return;
     t.value = [...t.value.trim()][0] || ""; readInk(t);
-    if (sendAfter) { sendAfter = false; DO.done(); }
+    if (sendAfter) { sendAfter = false; act("done"); }
   });
 });
 $app.addEventListener("keydown", e => {
   if (e.target.id !== "ink") return;
-  if (e.key === "Escape" && !e.isComposing) DO.cancel();
+  if (e.key === "Escape" && !e.isComposing) act("cancel");
   if (e.key === "Enter" || (e.isComposing && e.code === "Enter")) {
-    if (e.isComposing) sendAfter = true; else { e.preventDefault(); DO.done(); }
+    if (e.isComposing) sendAfter = true; else { e.preventDefault(); act("done"); }
   } else sendAfter = false;
 });
 $app.addEventListener("submit", e => {
   e.preventDefault();
+  if (e.target.id === "roomForm") return act("joinRoom");
   const f = e.target, s = f.s.value.replace(/\s/g, ""), g = f.g.value.replace(/\s/g, "");
   const bad = !/^[가-힣]{2,6}$/.test(s) || !/^[가-힣]{2,6}$/.test(g) ? "두 낱말 모두 한글 2~6글자로 적어 주세요."
     : s.length !== g.length ? `글자 수를 맞춰 주세요. 지금은 ${s.length}글자와 ${g.length}글자예요.`
@@ -445,5 +513,8 @@ $app.addEventListener("submit", e => {
 
 render();
 </script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="room.js"></script>
 </body>
 </html>
