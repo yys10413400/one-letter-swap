@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 글자씩 바꾸기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root {
+  --wall: #a9d6cb;
+  --board: #fafcfd;
+  --frame: #c2cbd2;
+  --frame-dark: #8d9aa4;
+  --ink: #1b2a33;
+  --soft: #52636e;
+  --red: #cf2338;
+  --blue: #1d55b5;
+  --line: #d9e1e6;
+  --hand: "Gaegu", "Malgun Gothic", sans-serif;
+  --ui: "IBM Plex Sans KR", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  padding: clamp(10px, 2.4vw, 32px);
+  background: var(--wall); color: var(--ink);
+  font: 400 17px/1.5 var(--ui); word-break: keep-all;
+  display: flex; justify-content: center; align-items: center;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; opacity: .45; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+h1, h2, p, ol, ul { margin: 0; padding: 0; }
+ol, ul { list-style: none; }
+
+/* 화이트보드 */
+#app { width: 100%; max-width: 1120px; }
+.board {
+  background: var(--board);
+  border: clamp(8px, 1.2vw, 14px) solid var(--frame);
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px var(--frame-dark), 0 10px 0 -2px #83b5a8;
+  padding: clamp(18px, 3.2vw, 40px);
+}
+.tray {
+  width: min(94%, 900px); margin: 0 auto; padding: 10px 14px 12px;
+  background: var(--frame); border-radius: 0 0 14px 14px;
+  border-bottom: 5px solid var(--frame-dark);
+  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+}
+
+/* 버튼 */
+.btn {
+  min-height: 48px; padding: 8px 18px; border-radius: 10px;
+  border: 2px solid var(--ink); background: #fff; font-weight: 600;
+}
+.btn:active:not(:disabled) { transform: translateY(2px); }
+.btn.main { background: var(--blue); border-color: var(--blue); color: #fff; }
+.tray .btn { border-color: transparent; }
+.btn.big { min-height: 60px; padding: 10px 30px; font-size: 1.2rem; }
+
+/* 첫 화면 */
+.title { font: 700 clamp(2.6rem, 7.5vw, 4.8rem)/1.05 var(--hand); }
+.lead { margin-top: 10px; max-width: 46em; color: var(--soft); }
+.section { margin-top: 30px; }
+.section h2 { font-size: 1.15rem; font-weight: 600; margin-bottom: 10px; }
+.names { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.name { display: flex; align-items: center; background: var(--c); color: var(--t); border-radius: 999px; padding: 2px 4px 2px 18px; }
+.name input { width: 6.2em; min-height: 46px; border: 0; background: none; font-weight: 600; outline-offset: 0; }
+.name input::placeholder { color: inherit; opacity: .8; }
+.name button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; font-size: 1.3rem; line-height: 1; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.tabs button { min-height: 46px; padding: 6px 18px; border: 0; border-bottom: 4px solid var(--line); background: none; font-weight: 600; color: var(--soft); }
+.tabs button[aria-pressed=true] { border-color: var(--blue); color: var(--ink); }
+.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 28px; }
+.puzzles li { display: flex; border-bottom: 2px solid var(--line); }
+.pick { flex: 1; min-height: 62px; border: 0; background: none; text-align: left; display: flex; align-items: center; gap: 10px; padding: 4px; }
+.pick:hover { background: #edf4f8; }
+.pick b { font: 700 1.6rem/1.1 var(--hand); }
+.pick .goal { color: var(--red); }
+.pick small { margin-left: auto; color: var(--soft); font-size: .88rem; white-space: nowrap; }
+.del { border: 0; background: none; min-width: 48px; color: var(--soft); }
+.make { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
+.make label { display: grid; gap: 4px; font-size: .95rem; }
+.make input { width: 9em; min-height: 50px; padding: 4px 12px; border: 2px solid var(--frame-dark); border-radius: 10px; background: #fff; font: 700 1.5rem/1 var(--hand); }
+.note { min-height: 1.6em; color: var(--red); font-weight: 600; }
+.empty { color: var(--soft); }
+
+/* 놀이 화면 */
+.top { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: center; }
+.route { font: 700 clamp(1.35rem, 3.2vw, 2.1rem)/1.1 var(--hand); color: var(--blue); }
+.route b { color: var(--red); }
+.magnets { display: flex; flex-wrap: wrap; gap: 8px; }
+.magnet { background: var(--c); color: var(--t); border-radius: 999px; padding: 5px 14px; font-weight: 600; font-size: .95rem; opacity: .55; }
+.magnet[aria-current=true] { opacity: 1; box-shadow: 0 3px 0 rgba(27,42,51,.35); }
+.call { margin-top: clamp(18px, 3vw, 34px); text-align: center; font-size: clamp(1.1rem, 2.3vw, 1.45rem); font-weight: 600; outline: none; }
+.cells { display: flex; justify-content: center; gap: clamp(2px, 1vw, 14px); margin: clamp(8px, 1.6vw, 18px) 0; }
+.cell {
+  width: min(calc(88% / var(--n)), 210px); aspect-ratio: 1; min-width: 0; padding: 0;
+  border: 3px dashed transparent; border-radius: 16px; background: none;
+  display: grid; place-items: center;
+  font: 700 min(calc(62vw / var(--n)), 168px)/1 var(--hand); text-align: center;
+}
+button.cell:not(:disabled) { border-color: var(--line); }
+button.cell:not(:disabled):hover { border-color: var(--blue); }
+button.cell:disabled { opacity: 1; }
+.cell.new { color: var(--red); }
+input.cell { color: var(--red); border-color: var(--red); background: #fff; animation: wipe .28s ease-out; }
+input.cell::placeholder { color: #dde4e8; }
+@keyframes wipe { from { background: #cfd8de; } }
+.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 60px; }
+.msg { min-height: 1.7em; margin-top: 10px; text-align: center; font-weight: 600; color: var(--blue); }
+.trail { margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; font: 700 clamp(1.3rem, 2.6vw, 1.75rem)/1.2 var(--hand); }
+.trail li { white-space: nowrap; }
+.trail li + li::before { content: "→"; margin-right: 10px; color: var(--frame-dark); }
+.trail i { font-style: normal; color: var(--red); }
+.trail small { font: 400 .82rem var(--ui); color: var(--soft); margin-left: 4px; }
+
+/* 글자 조합판 */
+.jamo { margin: 14px auto 0; display: grid; gap: 8px; }
+.cells.small { max-width: 520px; margin-inline: auto; }
+.cells.small .cell { font-size: min(calc(62vw / var(--n)), calc(400px / var(--n))); }
+.jamo div { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.jamo span { width: 5.6em; font-size: .92rem; font-weight: 600; color: var(--soft); }
+.jamo button { min-width: 40px; height: 44px; padding: 0 4px; border: 1px solid var(--frame-dark); border-radius: 8px; background: #fff; font-size: 1.12rem; }
+.jamo button[aria-pressed=true] { background: var(--red); border-color: var(--red); color: #fff; }
+
+/* 성공 */
+.win { text-align: center; position: relative; }
+.stamp {
+  display: inline-block; margin: 14px 0 0; padding: 4px 30px 8px;
+  font: 700 clamp(3.2rem, 10vw, 6.4rem)/1.1 var(--hand); color: var(--red);
+  border: 7px solid var(--red); border-radius: 20px; transform: rotate(-6deg);
+  animation: stamp .42s cubic-bezier(.2,1.5,.5,1) both;
+}
+@keyframes stamp { from { transform: rotate(8deg) scale(2.3); opacity: 0; } }
+.win .word { margin-top: 18px; font: 700 clamp(2.4rem, 8vw, 5rem)/1.1 var(--hand); }
+.win .sum { margin-top: 6px; font-size: 1.15rem; }
+.win .trail { justify-content: center; }
+.win .acts { margin-top: 24px; }
+@media (max-width: 520px) {
+  .jamo span { width: 100%; }
+  .tabs { gap: 4px; } .tabs button { padding: 6px 9px; }
+  .name input { width: 4.6em; }
+  .acts .btn.big { padding: 8px 16px; font-size: 1.05rem; }
+  .tray .btn { flex: 1 1 40%; padding: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+
+<script id="words">
+// 문제는 "시작 말, ..., 목표 말" 차례로 적은 예시 길입니다. 이웃한 말은 꼭 한 글자만 달라야 합니다.
+const PUZZLES = {
+  "쉬움": [
+    "사과 사자 모자", "나무 나비 우비", "학교 학생 선생", "우유 우산 등산",
+    "친구 지구 지도", "가방 가위 바위", "바다 바지 휴지",
+    "소나기 소나무 참나무", "비행기 비행사 여행사"
+  ],
+  "보통": [
+    "고치다 그치다 그리다 그리움",
+    "달리기 달리다 살리다 살피다",
+    "지우개 지우다 비우다 비추다 맞추다",
+    "만들다 만나다 빛나다 빛내다 보내다",
+    "공부하다 공유하다 소유하다 소중하다",
+    "운동하다 이동하다 이해하다 오해하다",
+    "청소하다 청결하다 완결하다 완성하다",
+    "걱정하다 결정하다 결심하다 안심하다",
+    "졸업하다 개업하다 개학하다 입학하다",
+    "노래하다 노력하다 입력하다 입장하다 등장하다"
+  ],
+  "어려움": [
+    "학교가자 학교가다 선교가다 선교하다 비교하다 비난하다 피난하다 피곤하다",
+    "시작하다 시도하다 유도하다 유지하다 정지하다 정착하다 도착하다",
+    "실패하다 실행하다 진행하다 진출하다 제출하다 제공하다 성공하다",
+    "사랑하다 사과하다 통과하다 통화하다 대화하다 대답하다",
+    "지각하다 생각하다 생산하다 계산하다 계획하다",
+    "밥을먹자 밥을주자 공을주자 공을차자 공을차다"
+  ]
+};
+// 힌트가 길을 찾을 때 함께 쓰는 낱말(뒤에 '하다'가 붙음)
+const EXTRA = "사용 응용 응답 응원 자랑 자유 공개 소개 소망 실망 실수 실천 실현 실험 시험 경험 경쟁 안정 안내 전학 전진 전화 정리 정답 정착 성장 성실 대신 대접 기대 기도 기억 기록 구경 구입 입원 퇴원 퇴장 출발 출석 결석 결혼 축하 인사 감사 감동 활동 행동 행복 회복 반복 반대 반성 완료 치료 치유 피신 피해 방해 방문 질문 주문 주장 주의 조심 조사 검사 식사 이사 비밀 비행 여행 유행 유학 진학 방학 개발 출국 출근 퇴근 생활 부활 부탁 부족 만족 공격 합격 합창 교환 교육 하교 등교 설교 설명 발명 발표 발견 편리 편안 불안 불편 건강 건조 연습 복습 예습 연주 연구 요구 요리 수리 승리 관리 관찰".split(" ").map(w => w + "하다");
+</script>
+
+<script>
+const $app = document.getElementById("app");
+const COLORS = [["#f2c230","#1b2a33"],["#cf2338","#fff"],["#1d55b5","#fff"],["#1f7a4d","#fff"],["#e8843c","#1b2a33"],["#6b4aa5","#fff"],["#1b2a33","#fff"],["#ef9fb7","#1b2a33"]];
+const CHO = [..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"];
+const JUNG = [..."ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"];
+const JONG = ["없음", ..."ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"];
+const SAVE = "one-letter-swap";
+const isSyl = c => /^[가-힣]$/.test(c);
+const esc = s => String(s).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const diff = (a, b) => [...a].reduce((r, c, i) => (c !== b[i] && r.push(i), r), []);
+
+// 받침에 맞춰 조사 고르기
+const josa = (w, withJong, without) => {
+  const code = w.charCodeAt(w.length - 1) - 0xac00;
+  if (code < 0 || code > 11171) return withJong + "(" + without + ")";
+  const jong = code % 28;
+  return jong === 0 || (withJong === "으로" && jong === 8) ? without : withJong;
+};
+
+let S = { screen: "home", names: ["", "", ""], tab: "쉬움", custom: [], game: null };
+try { S = { ...S, ...JSON.parse(localStorage.getItem(SAVE) || "{}") }; } catch {}
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch {} };
+
+const VOCAB = new Set([...Object.values(PUZZLES).flat().flatMap(p => p.split(" ")), ...EXTRA]);
+
+// 아는 낱말로 목표까지 가는 가장 짧은 길
+function findRoute(from, goal, banned = []) {
+  const ban = new Set(banned), seen = new Set([from]), queue = [[from]];
+  const pool = [...new Set([...VOCAB, goal])].filter(w => w.length === from.length && !ban.has(w));
+  while (queue.length) {
+    const path = queue.shift(), last = path[path.length - 1];
+    if (last === goal) return path;
+    for (const w of pool) if (!seen.has(w) && diff(last, w).length === 1) { seen.add(w); queue.push([...path, w]); }
+  }
+  return null;
+}
+
+const G = () => S.game;
+const word = () => G().hist[G().hist.length - 1].w;
+const tried = () => { const w = [...word()]; w[G().edit] = G().val; return w.join(""); };
+const player = i => G().players[i];
+
+/* ---------- 화면 그리기 ---------- */
+function render(focus) {
+  save();
+  $app.innerHTML = S.screen === "play" && G() ? (G().won ? winView() : playView()) : homeView();
+  const el = focus && $app.querySelector(focus);
+  if (el) el.focus({ preventScroll: focus === "#call" });
+}
+
+const styleOf = i => `--c:${COLORS[i % 8][0]};--t:${COLORS[i % 8][1]}`;
+
+function homeView() {
+  const mine = S.tab === "직접 만들기";
+  const list = mine ? S.custom : PUZZLES[S.tab];
+  return `<div class="board">
+    <h1 class="title">한 글자씩 바꾸기</h1>
+    <p class="lead">돌아가며 한 글자만 바꿔서 시작 말을 목표 말로 만들어요. 바꾼 말이 말이 되는지는 다 함께 정해요.</p>
+    <section class="section"><h2>누가 하나요?</h2>
+      <div class="names">
+        ${S.names.map((n, i) => `<div class="name" style="${styleOf(i)}">
+          <input data-name="${i}" value="${esc(n)}" maxlength="8" placeholder="${i + 1}번" aria-label="${i + 1}번 이름" autocomplete="off">
+          <button data-do="delName" data-v="${i}" aria-label="${i + 1}번 빼기" ${S.names.length < 2 ? "disabled" : ""}>×</button></div>`).join("")}
+        ${S.names.length < 8 ? `<button class="btn" data-do="addName">사람 추가</button>` : ""}
+      </div>
+    </section>
+    <section class="section"><h2>어떤 문제를 풀까요?</h2>
+      <div class="tabs">${[...Object.keys(PUZZLES), "직접 만들기"].map(t => `<button data-do="tab" data-v="${t}" aria-pressed="${t === S.tab}">${t}</button>`).join("")}</div>
+      ${mine ? `<form class="make" id="make">
+        <label>시작 말<input name="s" maxlength="12" autocomplete="off"></label>
+        <label>목표 말<input name="g" maxlength="12" autocomplete="off"></label>
+        <button class="btn main">문제 추가</button></form><p class="note" id="note" role="status"></p>` : ""}
+      <ul class="puzzles">${list.map((p, i) => {
+        const w = p.split(" ");
+        return `<li><button class="pick" data-do="start" data-v="${i}"><b>${w[0]}</b><span aria-label="에서">→</span><b class="goal">${w[w.length - 1]}</b>${mine ? "" : `<small>예시 ${w.length - 1}번</small>`}</button>${mine ? `<button class="del" data-do="delPuzzle" data-v="${i}">삭제</button>` : ""}</li>`;
+      }).join("")}</ul>
+      ${mine && !list.length ? `<p class="empty">글자 수가 같은 두 낱말을 적으면 여기에 문제가 생겨요.</p>` : ""}
+    </section></div>`;
+}
+
+function trail(hist, withNames) {
+  return `<ol class="trail" aria-label="지나온 말">${hist.map(h => `<li>${[...h.w].map((c, i) => i === h.i ? `<i>${c}</i>` : c).join("")}${withNames && h.by != null ? `<small>${esc(player(h.by))}</small>` : ""}</li>`).join("")}</ol>`;
+}
+
+function playView() {
+  const g = G(), w = [...word()], last = g.hist[g.hist.length - 1], who = esc(player(g.turn));
+  const editing = g.edit != null;
+  const call = g.judge ? `‘${tried()}’, 말이 되나요?`
+    : editing ? `${who}, ‘${w[g.edit]}’ 대신 쓸 글자를 적어 주세요`
+    : `${who} 차례! 바꿀 글자를 누르세요`;
+  const cells = w.map((c, i) => {
+    if (g.judge) return `<button class="cell ${i === g.edit ? "new" : ""}" disabled>${i === g.edit ? g.val : c}</button>`;
+    if (i === g.edit) return `<input class="cell" id="ink" value="${esc(g.val)}" placeholder="${c}" aria-label="${i + 1}번째 새 글자" autocomplete="off" autocapitalize="off" spellcheck="false" ${g.panel ? 'inputmode="none"' : ""}>`;
+    return `<button class="cell ${!editing && i === last.i ? "new" : ""}" data-do="edit" data-v="${i}" aria-label="${i + 1}번째 글자 ${c} 바꾸기">${c}</button>`;
+  }).join("");
+  const acts = g.judge ? `<button class="btn big main" data-do="yes">인정</button><button class="btn big" data-do="no">다시 쓰기</button>`
+    : editing ? `<button class="btn big main" data-do="done" id="done" ${isSyl(g.val) ? "" : "disabled"}>다 썼어요</button><button class="btn big" data-do="cancel">취소</button><button class="btn big" data-do="panel" aria-pressed="${!!g.panel}">${g.panel ? "조합판 닫기" : "글자 조합판"}</button>` : "";
+  return `<div class="board">
+    <div class="top"><p class="route">${g.hist[0].w} → <b>${g.goal}</b></p>
+      <div class="magnets">${g.players.map((p, i) => `<span class="magnet" style="${styleOf(i)}" ${i === g.turn ? 'aria-current="true"' : ""}>${esc(p)}</span>`).join("")}</div></div>
+    <p class="call" id="call" tabindex="-1">${call}</p>
+    <div class="cells ${editing && !g.judge && g.panel ? "small" : ""}" style="--n:${w.length}">${cells}</div>
+    <div class="acts">${acts}</div>
+    ${editing && !g.judge && g.panel ? jamoView() : ""}
+    <p class="msg" id="msg" role="status">${esc(g.msg || "")}</p>
+    ${trail(g.hist)}
+  </div>
+  <div class="tray">
+    <button class="btn" data-do="undo" ${g.hist.length < 2 || editing ? "disabled" : ""}>되돌리기</button>
+    <button class="btn" data-do="hint" ${editing ? "disabled" : ""}>힌트</button>
+    <button class="btn" data-do="pass" ${g.players.length < 2 || editing ? "disabled" : ""}>차례 넘기기</button>
+    <button class="btn" data-do="home">그만하기</button>
+  </div>`;
+}
+
+function parts() {
+  const c = isSyl(G().val) ? G().val : word()[G().edit];
+  const n = c.charCodeAt(0) - 0xac00;
+  return [Math.floor(n / 588), Math.floor(n / 28) % 21, n % 28];
+}
+function jamoView() {
+  const now = parts();
+  return `<div class="jamo">${[["첫소리", CHO], ["가운뎃소리", JUNG], ["받침", JONG]].map(([name, list], r) =>
+    `<div role="group" aria-label="${name}"><span>${name}</span>${list.map((j, i) => `<button data-do="jamo" data-v="${r},${i}" aria-pressed="${now[r] === i}">${j}</button>`).join("")}</div>`).join("")}</div>`;
+}
+
+function winView() {
+  const g = G(), n = g.hist.length - 1, ex = g.path ? g.path.length - 1 : 0;
+  const more = !ex ? "" : n < ex ? ` 예시보다 ${ex - n}번 빨라요!` : n === ex ? " 예시와 같은 횟수예요." : ` 예시는 ${ex}번이에요.`;
+  return `<div class="board win">
+    <p class="stamp">성공!</p>
+    <h1 class="word">${g.goal}</h1>
+    <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${g.hints ? ` 힌트는 ${g.hints}번 썼어요.` : ""}</p>
+    ${trail(g.hist, true)}
+    ${g.showPath ? `<p class="msg">예시 길</p>${trail(g.path.map((w, i) => ({ w, i: i ? diff(g.path[i - 1], w)[0] : null })))}` : ""}
+    <div class="acts">
+      <button class="btn main" data-do="home">다른 문제 고르기</button>
+      <button class="btn" data-do="again">같은 문제 다시</button>
+      ${g.path && !g.showPath ? `<button class="btn" data-do="path">예시 길 보기</button>` : ""}
+    </div></div>`;
+}
+
+/* ---------- 놀이 규칙 ---------- */
+function begin(start, goal, path) {
+  S.game = { goal, path, players: S.names.map((n, i) => n.trim() || `${i + 1}번`), turn: 0, hist: [{ w: start, i: null, by: null }], edit: null, val: "", judge: false, panel: false, hints: 0, hint: null, msg: "", won: false };
+  S.screen = "play";
+  render("#call"); scrollTo(0, 0);
+}
+const stopEdit = () => Object.assign(G(), { edit: null, val: "", judge: false });
+const nextTurn = () => { const g = G(); g.turn = (g.turn + 1) % g.players.length; g.hint = null; };
+
+function accept() {
+  const g = G();
+  g.hist.push({ w: tried(), i: g.edit, by: g.turn });
+  stopEdit(); g.msg = "";
+  if (word() === g.goal) g.won = true; else nextTurn();
+  render("#call");
+  if (g.won) scrollTo(0, 0);
+}
+
+const DO = {
+  addName() { S.names.push(""); render(`[data-name="${S.names.length - 1}"]`); },
+  delName(v) { S.names.splice(+v, 1); render(); },
+  tab(v) { S.tab = v; render(`[data-v="${v}"]`); },
+  start(v) {
+    const p = (S.tab === "직접 만들기" ? S.custom : PUZZLES[S.tab])[+v].split(" ");
+    begin(p[0], p[p.length - 1], S.tab === "직접 만들기" ? null : p);
+  },
+  delPuzzle(v) { S.custom.splice(+v, 1); render(); },
+  edit(v) { Object.assign(G(), { edit: +v, val: "", msg: "" }); render("#ink"); },
+  cancel() { stopEdit(); G().msg = ""; render("#call"); },
+  panel() { G().panel = !G().panel; render("#ink"); },
+  jamo(v) {
+    const [r, i] = v.split(",").map(Number), p = parts();
+    p[r] = i;
+    G().val = String.fromCharCode(0xac00 + p[0] * 588 + p[1] * 28 + p[2]);
+    render(`[data-v="${v}"]`);
+  },
+  done() {
+    const g = G();
+    if (!isSyl(g.val)) { g.msg = "완성된 한글 한 글자를 적어 주세요."; return render("#ink"); }
+    const old = word()[g.edit], t = tried();
+    if (g.val === old) { g.msg = `지금과 같은 글자예요. ‘${old}’${josa(old, "이", "가")} 아닌 글자를 적어 주세요.`; g.val = ""; return render("#ink"); }
+    if (g.hist.some(h => h.w === t)) { g.msg = `‘${t}’${josa(t, "은", "는")} 이미 나온 말이에요. 다른 글자를 적어 주세요.`; g.val = ""; return render("#ink"); }
+    if (t === g.goal) return accept();
+    g.judge = true; g.msg = ""; render("#call");
+  },
+  yes() { accept(); },
+  no() { Object.assign(G(), { judge: false, val: "" }); render("#ink"); },
+  undo() { const g = G(), h = g.hist.pop(); g.turn = h.by; g.hint = null; g.msg = `‘${h.w}’${josa(h.w, "을", "를")} 지웠어요.`; render("#call"); },
+  pass() { nextTurn(); G().msg = ""; render("#call"); },
+  hint() {
+    const g = G(), now = word();
+    if (!g.hint) {
+      const r = findRoute(now, g.goal, g.hist.slice(0, -1).map(h => h.w));
+      if (!r) {
+        g.msg = g.hist.length > 1 ? "여기서 가는 길은 앱도 몰라요. 되돌리기를 하거나 새 길을 찾아보세요." : "이 문제는 앱도 길을 몰라요. 함께 찾아보세요.";
+        return render("#call");
+      }
+      g.hint = r[1]; g.hints++;
+      const i = diff(now, r[1])[0];
+      g.msg = `${i + 1}번째 글자 ‘${now[i]}’${josa(now[i], "을", "를")} 바꿔 보세요. 더 필요하면 힌트를 한 번 더 누르세요.`;
+    } else g.msg = `‘${g.hint}’${josa(g.hint, "은", "는")} 어때요?`;
+    render("#call");
+  },
+  home() { S.screen = "home"; S.game = null; render(); scrollTo(0, 0); },
+  again() { begin(G().hist[0].w, G().goal, G().path); },
+  path() { G().showPath = true; render("#call"); }
+};
+
+/* ---------- 입력 ---------- */
+$app.addEventListener("click", e => {
+  const b = e.target.closest("[data-do]");
+  if (b && !b.disabled) DO[b.dataset.do](b.dataset.v);
+});
+
+let sendAfter = false; // 한글 조합 중에 Enter를 누르면 조합이 끝난 뒤 넘긴다
+function readInk(el) {
+  G().val = [...el.value.trim()][0] || "";
+  const d = document.getElementById("done");
+  if (d) d.disabled = !isSyl(G().val);
+}
+$app.addEventListener("input", e => {
+  const t = e.target;
+  if (t.dataset.name != null) { S.names[+t.dataset.name] = t.value; save(); }
+  if (t.id === "ink") { if (!e.isComposing) t.value = [...t.value.trim()][0] || ""; readInk(t); }
+});
+$app.addEventListener("compositionend", e => {
+  if (e.target.id !== "ink") return;
+  const t = e.target;
+  setTimeout(() => {
+    if (!t.isConnected) return;
+    t.value = [...t.value.trim()][0] || ""; readInk(t);
+    if (sendAfter) { sendAfter = false; DO.done(); }
+  });
+});
+$app.addEventListener("keydown", e => {
+  if (e.target.id !== "ink") return;
+  if (e.key === "Escape" && !e.isComposing) DO.cancel();
+  if (e.key === "Enter" || (e.isComposing && e.code === "Enter")) {
+    if (e.isComposing) sendAfter = true; else { e.preventDefault(); DO.done(); }
+  } else sendAfter = false;
+});
+$app.addEventListener("submit", e => {
+  e.preventDefault();
+  const f = e.target, s = f.s.value.replace(/\s/g, ""), g = f.g.value.replace(/\s/g, "");
+  const bad = !/^[가-힣]{2,6}$/.test(s) || !/^[가-힣]{2,6}$/.test(g) ? "두 낱말 모두 한글 2~6글자로 적어 주세요."
+    : s.length !== g.length ? `글자 수를 맞춰 주세요. 지금은 ${s.length}글자와 ${g.length}글자예요.`
+    : s === g ? "시작 말과 목표 말을 다르게 적어 주세요."
+    : S.custom.includes(s + " " + g) ? "이미 추가한 문제예요." : "";
+  if (bad) { document.getElementById("note").textContent = bad; return; }
+  S.custom.push(s + " " + g);
+  render("#make input");
+});
+
+render();
+</script>
+</body>
+</html>
