@@ -24,4 +24,7 @@
 - `room.js`: 각자 기기로 하는 방
 - `test/check-puzzles.js`: 문제를 고친 뒤 `node test/check-puzzles.js`로 한 글자씩 바뀌는지 검사
 
+캐릭터(연필, 지우개, 크레용, 자석, 풀, 자, 공책, 쪽지)와 펜 표시는 `index.html`의 `FACES`, `PEN`에 직접 그린 SVG입니다.
+글꼴은 Google Fonts의 Jua, Gaegu, IBM Plex Sans KR을 씁니다.
+
 사용한 라이브러리: PeerJS 1.5.5, qrcode-generator 2.0.4 (둘 다 MIT)

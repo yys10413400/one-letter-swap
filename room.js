@@ -11,11 +11,12 @@ const banner = t => { $net.textContent = t; $net.hidden = !t; };
 const newCode = () => String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
 const cleanName = n => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 8);
+const cleanFace = f => Number.isInteger(f) && f >= 0 && f < FACES.length ? f : 0;
 const formNote = t => { const n = document.getElementById("roomNote"); if (n) n.textContent = t; };
 
 function remember() {
-  const d = R && (R.host ? { host: true, code: R.code, phase: R.phase, game: R.game, members: R.members.map(({ id, name }) => ({ id, name })) }
-    : { code: R.code, id: R.id, name: R.name, joined: R.joined });
+  const d = R && (R.host ? { host: true, code: R.code, phase: R.phase, game: R.game, members: R.members.map(({ id, name, face }) => ({ id, name, face })) }
+    : { code: R.code, id: R.id, name: R.name, face: R.face, joined: R.joined });
   try { d ? sessionStorage.setItem(ROOM_KEY, JSON.stringify(d)) : sessionStorage.removeItem(ROOM_KEY); } catch {}
 }
 
@@ -64,13 +65,13 @@ function guest(c) {
 }
 
 function hello(c, m) {
-  const id = String(m.id ?? "").slice(0, 40), name = cleanName(m.name) || "손님";
+  const id = String(m.id ?? "").slice(0, 40), name = cleanName(m.name) || "손님", pic = cleanFace(m.face);
   if (!id || id === HOST) return c.close();
   // 같은 기기이거나, 끊긴 사람과 이름이 같으면 그 자리로 돌아온다
   let who = R.members.find(x => x.id === id) || R.members.find(x => !x.on && x.id !== HOST && x.name === name);
   if (who) {
     const k = R.game ? R.game.ids.indexOf(who.id) : -1;
-    if (k >= 0) R.game.ids[k] = id;
+    if (k >= 0) { R.game.ids[k] = id; R.game.faces[k] = pic; }
     if (who.conn && who.conn !== c) { const old = who.conn; who.conn = null; old.close(); }
     who.id = id;
   } else {
@@ -80,10 +81,10 @@ function hello(c, m) {
     who = { id, name: n };
     R.members.push(who);
   }
-  who.conn = c; who.on = true;
+  who.conn = c; who.on = true; who.face = pic;
   // 놀이 중에 들어온 사람은 맨 뒤에 앉는다
   const g = R.game;
-  if (g && !g.ids.includes(id)) { g.ids.push(id); g.players.push(who.name); }
+  if (g && !g.ids.includes(id)) { g.ids.push(id); g.players.push(who.name); g.faces.push(pic); }
   push();
 }
 
@@ -135,7 +136,7 @@ function tally(now) {
   const t = tried(g);
   g.votes = {};
   if (yes >= no) { commit(g, onList()); g.msg = `‘${t}’ 인정!`; }
-  else { stopEdit(g); g.tries++; g.msg = `‘${t}’${josa(t, "은", "는")} 인정받지 못했어요. 다른 글자를 써 보세요.`; }
+  else { reject(g); g.tries++; g.msg = `‘${t}’${josa(t, "은", "는")} 인정받지 못했어요. 다른 글자를 써 보세요.`; }
 }
 
 // 끊긴 사람 찾기, 차례인 사람이 10초 넘게 없으면 넘기기
@@ -156,7 +157,7 @@ function watch() {
 
 // 사람마다 볼 화면 내용
 function stateFor(id) {
-  const g = R.game, s = { phase: R.phase, members: R.members.map(m => ({ name: m.name, on: m.on, me: m.id === id })), game: null };
+  const g = R.game, s = { phase: R.phase, members: R.members.map(m => ({ name: m.name, face: m.face, on: m.on, me: m.id === id })), game: null };
   if (g) {
     const { ids, votes, offAt, ...rest } = g, v = voters();
     s.game = { ...rest, on: onList(), you: ids.indexOf(id), canVote: g.judge && v.includes(id) && votes[id] == null, nVote: v.filter(x => votes[x] != null).length, nAll: v.length };
@@ -170,8 +171,8 @@ function push() {
 }
 
 /* ---------- 들어온 사람 ---------- */
-function enterRoom(code, name, id = newId(), joined = false) {
-  R = { host: false, code, name, id, joined, view: null, phase: "connect", members: [], tries: 0 };
+function enterRoom({ code, name, face, id = newId(), joined = false }) {
+  R = { host: false, code, name, face, id, joined, view: null, phase: "connect", members: [], tries: 0 };
   R.timer = setInterval(() => {
     if (!R.conn?.open) return;
     if (Date.now() - R.seen > 12000) dial(); else R.conn.send({ t: "ping" });
@@ -201,7 +202,7 @@ function dial() {
     c.on("open", () => {
       if (!mine()) return;
       clearTimeout(slow); R.conn = c; R.seen = Date.now();
-      c.send({ t: "hello", id: R.id, name: R.name });
+      c.send({ t: "hello", id: R.id, name: R.name, face: R.face });
     });
     c.on("data", m => {
       if (!mine() || !m) return;
@@ -281,7 +282,7 @@ function receive(s) {
   render();
 }
 
-const memberList = () => (R.list || []).map((m, i) => `<span class="magnet ${m.on ? "on" : "off"}" style="${styleOf(i)}">${esc(m.name)}${m.me ? " (나)" : ""}${R.host && !m.me ? `<button data-do="kick" data-v="${i}" aria-label="${esc(m.name)} 내보내기">×</button>` : ""}</span>`).join("")
+const memberList = () => (R.list || []).map((m, i) => magnet(m.name, m.face, { off: !m.on, me: m.me, more: R.host && !m.me ? `<button data-do="kick" data-v="${i}" aria-label="${esc(m.name)} 내보내기">×</button>` : "" })).join("")
   || `<p class="empty">아직 아무도 없어요. 방 번호나 QR을 보여 주세요.</p>`;
 
 function roomView() {
@@ -297,9 +298,14 @@ function roomView() {
       <div class="tray"><button class="btn" data-do="close">방 닫기</button></div>`;
   }
   const inside = R.phase === "lobby";
-  return `<div class="board wait"><h1 class="title">${inside ? "들어왔어요!" : "들어가는 중이에요"}</h1>
+  return `<div class="board wait">${title(inside ? "들어왔어요" : "들어가는 중")}
     <p>${inside ? "방장이 문제를 고르면 시작해요." : `방 번호 ${esc(R.code)}`}</p>
-    ${inside ? `<div class="magnets" id="members">${memberList()}</div>` : ""}</div>
+    ${inside ? `<div class="magnets" id="members">${memberList()}</div>
+    <ol class="how">
+      <li><span class="draw">학교가<b>자${pen("ring", "how")}</b></span>내 차례에 글자 하나를 골라요</li>
+      <li><span class="draw">학교가<b style="color:var(--red)">다</b></span>말이 되는 새 글자를 써요</li>
+      <li><span class="draw">${face(R.face)}<span class="yes">인정</span><span class="no">다시 쓰기</span></span>친구 차례에는 투표해요</li>
+    </ol>` : ""}</div>
     <div class="tray"><button class="btn" data-do="close">나가기</button></div>`;
 }
 
@@ -311,10 +317,10 @@ function roomPlay() {
     : mine ? "내 차례! 바꿀 글자를 누르세요"
     : g.edit != null ? `${who}, 새 글자를 쓰는 중` : `${who} 차례예요`;
   const cells = w.map((c, i) => {
-    if (g.judge && i === g.edit) return `<button class="cell new" disabled>${esc(g.val)}</button>`;
+    if (g.judge && i === g.edit) return `<button class="cell new" disabled>${pen("ring", g.hist.length + tried(g))}<b>${esc(g.val)}</b></button>`;
     if (writing && i === g.edit) return `<input class="cell" id="ink" value="${esc(g.val)}" placeholder="${esc(c)}" aria-label="${i + 1}번째 새 글자" autocomplete="off" autocapitalize="off" spellcheck="false" ${g.panel ? 'inputmode="none"' : ""}>`;
     const ghost = !g.judge && i === g.edit;
-    return `<button class="cell ${ghost ? "ghost" : g.edit == null && i === last.i ? "new" : ""}" data-do="edit" data-v="${i}" ${mine && !g.judge ? `aria-label="${i + 1}번째 글자 ${esc(c)} 바꾸기"` : "disabled"}>${esc(c)}</button>`;
+    return `<button class="cell ${ghost ? "ghost" : g.edit == null && i === last.i ? "new" : ""}" data-do="edit" data-v="${i}" ${mine && !g.judge ? `aria-label="${i + 1}번째 글자 ${esc(c)} 바꾸기"` : "disabled"}>${hintMark(g, i)}<b>${esc(c)}</b></button>`;
   }).join("");
   const acts = g.canVote ? `<button class="btn big main" data-do="yes">인정</button><button class="btn big" data-do="no">다시 쓰기</button>`
     : writing ? `<button class="btn big main" data-do="done" id="done" ${isSyl(g.val) ? "" : "disabled"}>다 썼어요</button><button class="btn big" data-do="cancel">취소</button><button class="btn big" data-do="panel" aria-pressed="${!!g.panel}">${g.panel ? "조합판 닫기" : "글자 조합판"}</button>` : "";
@@ -324,13 +330,13 @@ function roomPlay() {
   const can = !g.judge && !writing;
   return `<div class="board">
     <div class="top"><p class="route">${esc(g.hist[0].w)} → <b>${esc(g.goal)}</b></p>
-      <div class="magnets">${g.players.map((p, i) => `<span class="magnet ${g.on[i] ? "" : "off"}" style="${styleOf(i)}" ${i === g.turn ? 'aria-current="true"' : ""}>${esc(p)}${i === g.you ? " (나)" : ""}</span>`).join("")}</div></div>
-    <p class="call ${mine && !g.judge ? "mine" : ""}" id="call" tabindex="-1">${call}</p>
+      <div class="magnets turns">${g.players.map((p, i) => magnet(p, faceOf(g, i), { now: i === g.turn, off: !g.on[i], me: i === g.you })).join("")}</div></div>
+    <p class="call ${mine && !g.judge ? "mine" : ""}" id="call" tabindex="-1">${caller(g)}<span>${call}</span></p>
     <div class="cells ${writing && g.panel ? "small" : ""}" style="--n:${w.length}">${cells}</div>
     <div class="acts">${acts}</div>
     ${writing && g.panel ? jamoView() : ""}
     <p class="msg" id="msg" role="status">${esc(msg || "")}</p>
-    ${trail(g.hist)}
+    ${trail(g.hist, false, g.bad)}
   </div>
   <div class="tray">
     ${R.host && g.judge ? `<button class="btn" data-do="finish">투표 마치기</button>` : ""}
@@ -348,7 +354,7 @@ function startRoom(start, goal, path) {
     R.phase = "lobby"; R.game = null; push();
     return formNote("한 명이라도 들어와야 시작할 수 있어요.");
   }
-  R.game = { ...newGame(start, goal, path, R.members.map(m => m.name)), ids: R.members.map(m => m.id), votes: {}, tries: 0, no: Date.now() };
+  R.game = { ...newGame(start, goal, path, R.members.map(m => m.name), R.members.map(m => cleanFace(m.face))), ids: R.members.map(m => m.id), votes: {}, tries: 0, no: Date.now() };
   R.phase = "play";
   push(); scrollTo(0, 0);
 }
@@ -357,14 +363,14 @@ Object.assign(RDO, {
   makeRoom(v) {
     const name = cleanName(S.myName);
     if (v === "play" && !name) { formNote("내 이름을 먼저 적어 주세요."); document.querySelector("#roomForm [name=n]").focus(); return; }
-    openRoom({ members: v === "play" ? [{ id: HOST, name }] : [] });
+    openRoom({ members: v === "play" ? [{ id: HOST, name, face: S.myFace }] : [] });
     scrollTo(0, 0);
   },
   joinRoom() {
     const f = document.getElementById("roomForm").elements, name = cleanName(f.n.value), code = f.c.value.replace(/\D/g, "");
     if (!name) { f.n.focus(); return formNote("내 이름을 먼저 적어 주세요."); }
     if (code.length !== 5) { f.c.focus(); return formNote("방 번호 다섯 자리를 적어 주세요."); }
-    enterRoom(code, name);
+    enterRoom({ code, name, face: S.myFace });
   },
   noJoin() { joinCode = ""; history.replaceState(null, "", location.pathname); render(); },
   start(v) { startRoom(...pickPuzzle(v)); },
@@ -407,6 +413,6 @@ async function stayAwake() {
   try { d = JSON.parse(sessionStorage.getItem(ROOM_KEY)); } catch {}
   const c = (new URLSearchParams(location.search).get("c") || "").replace(/\D/g, "").slice(0, 5);
   if (d?.host) openRoom(d);
-  else if (d?.joined) enterRoom(d.code, d.name, d.id, true);
+  else if (d?.joined) enterRoom(d);
   else if (c) { joinCode = c; render(); }
 }
