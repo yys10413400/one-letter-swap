@@ -6,214 +6,260 @@
 <title>한 글자씩 바꾸기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+/* 깍두기 공책: 초록 칸, 빨간 세로줄, 빨간 채점 펜. 바꾼 글자는 그 사람 색연필 색으로 남는다 */
 :root {
-  --wall: #a9d6cb;
-  --board: #fafcfd;
-  --frame: #c2cbd2;
-  --frame-dark: #8d9aa4;
-  --ink: #1b2a33;
-  --soft: #52636e;
-  --red: #cf2338;
-  --blue: #1d55b5;
-  --line: #d9e1e6;
-  --hand: "Gaegu", "Malgun Gothic", sans-serif;
-  --toy: "Jua", "Malgun Gothic", sans-serif;
-  --wobble: 255px 18px 225px 18px / 18px 225px 18px 255px;
-  --ui: "IBM Plex Sans KR", "Malgun Gothic", sans-serif;
+  --paper: #fff;
+  --ink: #22282b;
+  --soft: #505b59;
+  --faint: #b3bfba;
+  --grid: #5fa58c;
+  --guide: #c6dfd5;
+  --tint: #eef6f2;
+  --line: #dfe5e2;
+  --margin: #e3a9a9;
+  --red: #cf1f2e;
+  --word: "Gowun Batang", "Batang", "Nanum Myeongjo", serif;
+  --ui: "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif;
+  --ease: cubic-bezier(.22, 1, .36, 1);
 }
-* { box-sizing: border-box; }
+*, ::before { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0; min-height: 100vh; min-height: 100dvh;
-  padding: clamp(10px, 2.4vw, 32px);
-  background: var(--wall); color: var(--ink);
-  font: 400 17px/1.5 var(--ui); word-break: keep-all;
-  display: flex; justify-content: center; align-items: center;
-}
+body { margin: 0; background: var(--paper); color: var(--ink); font: 500 16px/1.6 var(--ui); word-break: keep-all; overflow-wrap: anywhere; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
-button:disabled { cursor: default; opacity: .45; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 h1, h2, p, ol, ul { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
+h2 { font: 700 24px/1.4 var(--word); margin-bottom: 16px; }
 
-/* 화이트보드 */
-#app { width: 100%; max-width: 1120px; }
-.board {
-  background: var(--board);
-  border: clamp(8px, 1.2vw, 14px) solid var(--frame);
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 1px var(--frame-dark), 0 10px 0 -2px #83b5a8;
-  padding: clamp(18px, 3.2vw, 40px);
+/* 글자 칸 */
+.grid { --z: 40px; display: grid; grid-template-columns: repeat(var(--n), var(--z)); width: max-content; border: 1px solid var(--grid); font: 700 calc(var(--z) * .68)/1 var(--word); }
+.grid > * {
+  position: relative; width: var(--z); height: var(--z); min-width: 0; margin: 0; padding: 0;
+  display: grid; place-items: center; text-align: center; font: inherit; font-style: normal;
+  border: 0; border-radius: 0;
+  background:
+    repeating-linear-gradient(var(--guide) 0 3px, transparent 3px 6px) 50% 0 / 1px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--guide) 0 3px, transparent 3px 6px) 0 50% / 100% 1px no-repeat;
 }
-.tray {
-  width: min(94%, 900px); margin: 0 auto; padding: 10px 14px 12px;
-  background: var(--frame); border-radius: 0 0 14px 14px;
-  border-bottom: 5px solid var(--frame-dark);
-  display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
-}
+.grid > * + * { box-shadow: inset 1px 0 0 var(--grid); }
+.trace { color: var(--faint); }
 
 /* 버튼 */
-.btn {
-  min-height: 48px; padding: 8px 18px; border-radius: 10px;
-  border: 2px solid var(--ink); background: #fff; font-weight: 600;
-}
-.board .btn { border-radius: var(--wobble); }
-.btn:active:not(:disabled) { transform: translateY(2px); }
-.btn.main { background: var(--blue); border-color: var(--blue); color: #fff; }
-.tray .btn { border-color: transparent; }
-.btn.big { min-height: 60px; padding: 10px 30px; font-size: 1.2rem; }
+.btn { min-height: 48px; padding: 8px 20px; border: 1px solid #98a29f; border-radius: 8px; background: var(--paper); font-weight: 600; transition: background-color .15s var(--ease), transform .15s var(--ease); }
+.btn:hover:not(:disabled) { background: var(--tint); }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn.main { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.main:hover:not(:disabled) { background: #3a4347; }
+.btn:disabled { color: #9aa4a1; border-color: var(--line); }
+.btn.main:disabled { background: #e9edeb; border-color: #e9edeb; color: #7b8683; }
+.btn.big { min-height: 56px; padding: 8px 24px; font-size: 18px; }
+
+/* 색연필 */
+.pencil { display: block; width: 88px; height: 14px; color: var(--c); }
+.people { display: grid; gap: 4px; }
+.person { display: flex; align-items: center; gap: 12px; min-height: 32px; color: var(--soft); }
+.person .case { flex: none; width: 88px; overflow: hidden; }
+.person .pencil { transform: translateX(-44px); }
+.person b { font-weight: 500; }
+.person[aria-current] { color: var(--ink); }
+.person[aria-current] b { font-weight: 700; }
+.person[aria-current] .pencil, .loose .person .pencil { transform: none; }
+.person.fresh .pencil { animation: out .4s var(--ease); }
+@keyframes out { from { transform: translateX(-44px); } }
+.person.off { text-decoration: line-through; opacity: .6; }
+.person button { width: 40px; height: 40px; margin: -4px 0 -4px -8px; border: 0; background: none; font-size: 20px; line-height: 1; }
+.loose { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px 24px; }
 
 /* 첫 화면 */
-.title { font: 400 clamp(2.5rem, 8vw, 5rem)/1.1 var(--toy); display: flex; flex-wrap: wrap; gap: 0 .28em; }
-.title span { display: inline-flex; }
-/* 글자 자석 */
-.mag { color: var(--m); text-shadow: 0 .015em 0 var(--d), 0 .03em 0 var(--d), 0 .045em 0 var(--d), 0 .09em .06em rgba(27,42,51,.28); display: inline-block; transform: rotate(var(--r)); }
-.lead { margin-top: 10px; max-width: 46em; color: var(--soft); }
-.section { margin-top: 30px; }
-.section h2 { font-size: 1.15rem; font-weight: 600; margin-bottom: 10px; }
-.names { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.name { display: flex; align-items: center; background: var(--c); color: var(--t); border-radius: 999px; padding: 2px 4px 2px 6px; }
-.name input { width: 6.2em; min-height: 46px; border: 0; background: none; font-weight: 600; outline-offset: 0; }
-.name input::placeholder { color: inherit; opacity: .8; }
-.name .swap { width: 56px; height: 56px; margin: -8px 2px -4px 0; }
-.face { display: block; width: 100%; height: 100%; overflow: visible; }
-.name button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: none; font-size: 1.3rem; line-height: 1; }
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.tabs button { min-height: 46px; padding: 6px 18px; border: 0; border-bottom: 4px solid var(--line); background: none; font-weight: 600; color: var(--soft); }
-.tabs button[aria-pressed=true] { border-color: var(--blue); color: var(--ink); }
-.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 28px; }
-.puzzles li { display: flex; border-bottom: 2px solid var(--line); }
-.pick { flex: 1; min-height: 62px; border: 0; background: none; text-align: left; display: flex; align-items: center; gap: 10px; padding: 4px; }
-.pick:hover { background: #edf4f8; }
-.pick b { font: 700 1.6rem/1.1 var(--hand); }
-.pick .goal { color: var(--red); }
-.pick small { margin-left: auto; color: var(--soft); font-size: .88rem; white-space: nowrap; }
+.page { max-width: 1120px; margin: 0 auto; padding: 56px 32px 80px; }
+.title { font: inherit; }
+.title .grid { --z: min(108px, calc((100vw - 66px) / var(--n))); }
+.intro { display: flex; flex-wrap: wrap; gap: 24px 56px; align-items: center; margin-top: 32px; }
+.intro p { flex: 1 1 320px; max-width: 34em; font-size: 18px; color: var(--soft); }
+.example { display: flex; align-items: center; gap: 12px; }
+.arrow { flex: none; width: 20px; height: 12px; fill: none; stroke: var(--soft); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.section { margin-top: 56px; }
+.hintline { margin-top: 12px; color: var(--soft); }
+.modes { display: grid; grid-template-columns: 1fr 1fr; max-width: 720px; margin-top: 48px; border: 1px solid var(--grid); }
+.modes button { padding: 16px 20px; border: 0; background: none; text-align: left; color: var(--soft); transition: background-color .15s var(--ease); }
+.modes button + button { border-left: 1px solid var(--grid); }
+.modes button:hover { background: #f7fbf9; }
+.modes b { display: flex; align-items: center; gap: 10px; font: 700 20px/1.5 var(--word); color: var(--ink); }
+.modes b::before { content: ""; flex: none; width: 18px; height: 18px; border: 1.5px solid #7e8986; border-radius: 50%; }
+.modes [aria-pressed=true] { background: var(--tint); }
+.modes [aria-pressed=true] b::before { border: 6px solid var(--ink); }
+.names { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 32px; }
+.name { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+.name:focus-within { border-color: var(--ink); }
+.name .swap { flex: none; height: 48px; padding: 0; border: 0; background: none; }
+.name input { flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none; outline: 0; font: 700 20px/1 var(--word); }
+.name input::placeholder { color: #6f7a77; opacity: 1; }
+.name button:last-child { width: 44px; height: 44px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--soft); }
+.name button:disabled { visibility: hidden; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 48px; padding: 0; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 600; color: var(--soft); }
+.tabs button:hover { color: var(--ink); }
+.tabs [aria-pressed=true] { border-color: var(--ink); color: var(--ink); }
+.puzzles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0 32px; }
+.puzzles li { display: flex; border-bottom: 1px solid var(--line); }
+.pick { flex: 1; min-height: 60px; padding: 0 8px; border: 0; background: none; text-align: left; display: flex; align-items: center; gap: 12px; transition: background-color .15s var(--ease); }
+.pick:hover { background: var(--tint); }
+.pick b { font: 700 20px/1.3 var(--word); white-space: nowrap; }
+.pick small { margin-left: auto; color: var(--soft); font-size: 14px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .del { border: 0; background: none; min-width: 48px; color: var(--soft); }
-.make { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 14px; }
-.make label { display: grid; gap: 4px; font-size: .95rem; }
-.make input { width: 9em; min-height: 50px; padding: 4px 12px; border: 2px solid var(--frame-dark); border-radius: 10px; background: #fff; font: 700 1.5rem/1 var(--hand); }
+.make { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 16px 0; }
+.make label { display: grid; gap: 4px; font-size: 15px; color: var(--soft); }
+.make input { width: 9em; min-height: 48px; padding: 4px 12px; border: 1px solid #98a29f; border-radius: 8px; background: #fff; color: var(--ink); font: 700 20px/1 var(--word); }
 .note { min-height: 1.6em; color: var(--red); font-weight: 600; }
 .empty { color: var(--soft); }
+.faces { display: flex; flex-wrap: wrap; gap: 4px 8px; max-width: 520px; margin: 0 0 24px; padding: 0; border: 0; }
+.faces legend { padding: 0; margin-bottom: 8px; font-size: 15px; color: var(--soft); }
+.faces button { display: grid; place-items: center; width: 112px; height: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: none; }
+.faces button:hover { background: var(--tint); }
+.faces [aria-pressed=true] { border-color: var(--ink); }
 
-/* 놀이 화면 */
-.top { display: flex; flex-wrap: wrap; gap: 14px 28px; justify-content: space-between; align-items: center; }
-.route { font: 700 clamp(1.35rem, 3.2vw, 2.1rem)/1.1 var(--hand); color: var(--blue); }
-.route b { color: var(--red); }
-.magnets { display: flex; flex-wrap: wrap; gap: 8px; }
-.magnet { display: inline-flex; align-items: center; background: var(--c); color: var(--t); border-radius: 999px; padding: 4px 14px 4px 5px; font-weight: 600; font-size: .95rem; }
-.magnet .face { width: 38px; height: 38px; margin: -8px 5px -4px 0; }
-.turns .magnet:not([aria-current]) { background: #e8eef2; color: var(--soft); }
-.turns .magnet:not([aria-current]) .face { opacity: .75; }
-.magnet[aria-current=true] { box-shadow: 0 3px 0 rgba(27,42,51,.35); }
-.call { margin-top: clamp(18px, 3vw, 34px); text-align: center; font-size: clamp(1.1rem, 2.3vw, 1.45rem); font-weight: 600; outline: none; display: flex; align-items: center; justify-content: center; gap: 12px; }
-.call .face { flex: none; width: clamp(54px, 7vw, 84px); height: clamp(54px, 7vw, 84px); }
-.call .face.hop { animation: hop .5s ease-out; }
-@keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-14px) rotate(-5deg); } 75% { transform: translateY(0) scaleY(.93); } }
-.cells { display: flex; justify-content: center; gap: clamp(2px, 1vw, 14px); margin: clamp(8px, 1.6vw, 18px) 0; }
-.cell {
-  width: min(calc(88% / var(--n)), 210px); aspect-ratio: 1; min-width: 0; padding: 0;
-  border: 3px dashed transparent; border-radius: 16px; background: none;
-  display: grid; place-items: center; position: relative;
-  font: 700 min(calc(62vw / var(--n)), 168px)/1 var(--hand); text-align: center;
-}
-button.cell:not(:disabled) { border-color: var(--line); }
-button.cell:not(:disabled):hover { border-color: var(--blue); }
-button.cell:disabled { opacity: 1; }
-.cell.new { color: var(--red); }
+/* 놀이 화면: 왼쪽은 공책, 빨간 줄 오른쪽은 묻고 정하는 자리 */
+.play { display: grid; grid-template-columns: minmax(0, 1fr) 360px; max-width: 1360px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; }
+.sheet { container-type: inline-size; padding: 40px 48px; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.side { border-left: 1px solid var(--margin); box-shadow: inset 2px 0 0 var(--paper), inset 3px 0 0 var(--margin); padding: 40px 32px 32px 36px; display: flex; flex-direction: column; gap: 24px; }
+.row { display: flex; align-items: center; gap: 16px; }
+.row > small { flex: none; width: 72px; text-align: right; font-size: 14px; line-height: 1.3; color: var(--soft); }
+.past { display: grid; gap: 8px; }
+.past .grid { --z: var(--h); }
+.now .grid { --z: min(152px, calc((100cqw - 92px) / var(--n))); border-width: 2px; }
+.goal { margin-top: 24px; }
+.goal .grid { --z: 56px; }
+button.cell { transition: background-color .15s var(--ease); }
+button.cell:not(:disabled):hover { background-color: var(--tint); }
+button.cell:focus-visible { outline-offset: -4px; }
 .cell b { position: relative; font-weight: 700; }
-/* 펜으로 그은 표시 */
-.pen { position: absolute; inset: -4%; width: 108%; height: 108%; fill: none; stroke: var(--red); stroke-width: 3.4; stroke-linecap: round; overflow: visible; pointer-events: none; }
-.pen path { stroke-dasharray: 1; animation: draw .55s ease-out; }
+input.cell, .cell.ghost { outline: 4px solid var(--c); outline-offset: -4px; }
+input.cell { display: block; place-items: normal; color: var(--c); caret-color: var(--c); animation: wipe .3s var(--ease); }
+input.cell::placeholder { color: var(--faint); opacity: 1; }
+.cell.ghost { color: var(--faint); }
+@keyframes wipe { from { background-color: var(--line); } }
+/* 채점 펜 */
+.pen { position: absolute; inset: -6%; width: 112%; height: 112%; fill: none; stroke: var(--red); stroke-width: 2.8; stroke-linecap: round; overflow: visible; pointer-events: none; z-index: 1; }
+.pen path { stroke-dasharray: 1; animation: draw .5s var(--ease); }
 .pen.still path { animation: none; }
-.pen.marker { stroke: #ffe04d; stroke-width: 30; stroke-linecap: butt; }
+.pen.marker { z-index: 0; inset: 0; width: 100%; height: 100%; stroke: #ffe36b; stroke-width: 26; stroke-linecap: butt; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-input.cell { color: var(--red); border-color: var(--red); background: #fff; animation: wipe .28s ease-out; }
-input.cell::placeholder { color: #dde4e8; }
-@keyframes wipe { from { background: #cfd8de; } }
-.acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; min-height: 60px; }
-.msg { min-height: 1.7em; margin-top: 10px; text-align: center; font-weight: 600; color: var(--blue); }
-.trail { margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; font: 700 clamp(1.3rem, 2.6vw, 1.75rem)/1.2 var(--hand); }
-.trail li { white-space: nowrap; }
-.trail li + li::before { content: "→"; margin-right: 10px; color: var(--frame-dark); }
-.trail i { font-style: normal; color: var(--red); }
-.trail .bad { position: relative; color: var(--soft); }
-.trail .bad::before { display: none; }
-.trail .bad .pen { inset: 0 -4px; width: calc(100% + 8px); height: 100%; stroke-width: 3; }
-.trail small { font: 400 .82rem var(--ui); color: var(--soft); margin-left: 4px; }
+.bads { display: flex; flex-wrap: wrap; gap: 4px 20px; padding-left: 88px; font: 700 22px/1.4 var(--word); color: var(--soft); }
+.bads li { position: relative; }
+.bads .pen { inset: 0 -4px; width: calc(100% + 8px); height: 100%; }
+.call { font: 700 30px/1.4 var(--word); outline: none; text-wrap: balance; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.acts:empty { display: none; }
+.msg { min-height: 1.6em; color: var(--soft); font-size: 17px; }
+.side .people { margin-top: auto; max-height: 45vh; overflow-y: auto; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 24px; border-top: 1px solid var(--line); }
+.tools .btn { padding: 8px; font-size: 15px; }
+.tag { grid-column: 1 / -1; color: var(--soft); font-variant-numeric: tabular-nums; }
 
 /* 글자 조합판 */
-.jamo { margin: 14px auto 0; display: grid; gap: 4px; padding: 12px 16px; background: #e6ecf0; border: 3px solid var(--frame); border-radius: 16px; }
-.cells.small { max-width: 520px; margin-inline: auto; }
-.cells.small .cell { font-size: min(calc(62vw / var(--n)), calc(400px / var(--n))); }
-.jamo div { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
-.jamo div + div { border-top: 2px dashed var(--frame); padding-top: 4px; }
-.jamo > div > span { width: 5.6em; font-size: .92rem; font-weight: 600; color: var(--soft); }
-.jamo button { min-width: 44px; height: 46px; padding: 0 3px; border: 0; border-radius: 14px; background: none; font: 400 2.1rem/1 var(--toy); }
-.jamo .mag { text-shadow: 0 1px 0 var(--d), 0 2px 0 var(--d), 0 4px 3px rgba(27,42,51,.22); }
-.jamo button.word { font: 600 1rem var(--ui); }
-.jamo button:active .mag { transform: translateY(-3px) rotate(var(--r)); }
-.jamo button[aria-pressed=true] { background: #fff; box-shadow: 0 0 0 3px var(--ink); }
+.sheet.panel .past, .sheet.panel .bads { display: none; }
+.sheet.panel .now .grid { --z: min(104px, calc((100cqw - 92px) / var(--n))); }
+.sheet.panel .goal { order: -1; margin: 0; }
+.sheet.panel .goal .grid { --z: 40px; }
+.jamo { display: grid; gap: 12px; padding-left: 88px; }
+.jamo > div > span { display: block; margin-bottom: 4px; font-size: 14px; color: var(--soft); }
+.jamo p { display: flex; flex-wrap: wrap; padding: 1px 0 0 1px; }
+.jamo button { min-width: 45px; height: 45px; margin: -1px 0 0 -1px; padding: 0; border: 1px solid var(--grid); background: none; font: 700 24px/1 var(--word); }
+.jamo button:hover { background: var(--tint); }
+.jamo .word { padding: 0 10px; font: 600 15px/1 var(--ui); }
+.jamo button[aria-pressed=true] { background: var(--ink); color: #fff; }
 
-/* 각자 기기로 */
-.modes { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
-.modes button { flex: 1 1 220px; min-height: 76px; padding: 10px 22px; text-align: left; border: 3px solid var(--line); border-radius: var(--wobble); background: #fff; color: var(--soft); }
-.modes b { display: block; font-size: 1.2rem; color: var(--ink); }
-.modes button[aria-pressed=true] { border-color: var(--blue); }
-.lobby { display: flex; flex-wrap: wrap; gap: 20px 40px; align-items: center; }
-.lobby h1 { font-size: 1.15rem; }
-.lobby .code { font: 700 clamp(4rem, 13vw, 8rem)/1 var(--hand); color: var(--blue); letter-spacing: .04em; }
-.lobby .qr { width: clamp(150px, 20vw, 220px); }
+/* 방 */
+.lobby { display: flex; flex-wrap: wrap; gap: 32px 64px; align-items: center; justify-content: space-between; }
+.lobby .grid { --z: min(120px, calc((100vw - 66px) / 5)); }
+.lobby p { margin-top: 16px; font-size: 18px; color: var(--soft); }
+.lobby .qr { width: 208px; }
 .lobby .qr svg { display: block; width: 100%; height: auto; }
-.lobby > div:first-child { flex: 1 1 300px; }
-.magnet.off { opacity: .45; text-decoration: line-through; }
-.faces { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; padding: 0; border: 0; }
-.faces legend { padding: 0; margin-bottom: 6px; font-size: .95rem; }
-.faces button { width: 68px; height: 68px; padding: 6px; border: 3px solid transparent; border-radius: 16px; background: none; }
-.faces button[aria-pressed=true] { border-color: var(--ink); background: #fff3b8; }
-.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; margin-top: 34px; padding-top: 26px; border-top: 2px solid var(--line); }
-.how li { display: grid; gap: 8px; justify-items: center; font-weight: 600; }
-.how .draw { height: 64px; display: flex; align-items: center; gap: 4px; font: 700 2.5rem/1 var(--hand); }
-.how .draw b { position: relative; }
-.how .draw .face { width: 50px; height: 50px; }
-.how .yes { font: 600 1rem var(--ui); padding: 8px 14px; background: var(--blue); color: #fff; border-radius: var(--wobble); }
-.how .no { font: 600 1rem var(--ui); padding: 6px 12px; border: 2px solid var(--ink); border-radius: var(--wobble); }
-.magnet button { border: 0; background: none; margin: -4px -10px -4px 2px; width: 38px; height: 34px; font-size: 1.1rem; }
-.cell.ghost { border-color: var(--red) !important; animation: wipe .28s ease-out; color: #dde4e8; }
-.call.mine { color: var(--red); }
-.wait { text-align: center; padding: 8vh 20px; }
-.wait p { margin: 10px 0 24px; font-size: 1.2rem; font-weight: 600; }
-.wait .magnets, .wait .title { justify-content: center; }
-.tag { align-self: center; padding: 0 10px; font-weight: 600; }
-#net { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 10px 20px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; z-index: 5; }
+.wait .title .grid { --z: min(88px, calc((100vw - 66px) / var(--n))); }
+.wait > p { margin: 24px 0 40px; font-size: 18px; color: var(--soft); }
+.how { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 32px; margin-top: 56px; padding-top: 32px; border-top: 1px solid var(--line); }
+.how li { display: grid; gap: 16px; align-content: start; }
+.how .grid { --z: 48px; }
+.how .draw { display: flex; align-items: center; gap: 8px; height: 50px; }
+.how .fake { padding: 8px 16px; border: 1px solid #98a29f; border-radius: 8px; font-weight: 600; }
+.how .fake.main { background: var(--ink); border-color: var(--ink); color: #fff; }
+.foot { margin-top: 56px; }
+#net { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 12px 20px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 600; z-index: 5; }
 
-/* 성공 */
-.win { text-align: center; position: relative; }
-.stamp {
-  display: inline-block; margin: 14px 0 0; padding: 4px 30px 8px;
-  font: 400 clamp(3.2rem, 10vw, 6.4rem)/1.1 var(--toy); color: var(--red);
-  border: 7px solid var(--red); border-radius: var(--wobble); transform: rotate(-6deg);
-  animation: stamp .42s cubic-bezier(.2,1.5,.5,1) both;
+/* 끝까지 왔을 때 */
+.win .sheet { flex-flow: row wrap; justify-content: flex-start; align-content: center; gap: 40px 56px; }
+.win .route h2 { font-size: 18px; padding-left: 88px; margin-bottom: 12px; }
+.win .past li:last-child .grid { outline: 2px solid var(--grid); }
+.stamp { display: block; width: 220px; margin: 8px auto 0; color: var(--red); transform: rotate(-9deg); animation: stamp .32s var(--ease) both; }
+@keyframes stamp { from { transform: rotate(-9deg) scale(1.35); opacity: 0; } }
+.sum { font-size: 18px; color: var(--soft); margin-top: 8px; outline: none; }
+.win .acts { margin-top: auto; flex-direction: column; }
+
+@media (min-width: 901px) and (max-height: 720px) {
+  .sheet { padding-block: 24px; }
+  .side { padding-block: 24px; gap: 16px; }
+  .side .people { gap: 0; }
+  .tools { padding-top: 16px; }
 }
-@keyframes stamp { from { transform: rotate(8deg) scale(2.3); opacity: 0; } }
-.party { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 20px; }
-.party .face { width: clamp(52px, 8vw, 84px); height: clamp(52px, 8vw, 84px); animation: hop .5s ease-out .3s 2; }
-.win .word { margin-top: 18px; font: 700 clamp(2.4rem, 8vw, 5rem)/1.1 var(--hand); }
-.win .sum { margin-top: 6px; font-size: 1.15rem; }
-.win .trail { justify-content: center; }
-.win .acts { margin-top: 24px; }
-@media (max-width: 520px) {
-  .jamo { padding: 8px; } .jamo > div > span { width: 100%; }
-  .turns .magnet { font-size: .85rem; padding-right: 10px; } .turns .face { width: 30px; height: 30px; margin: -6px 3px -3px 0; }
-  .faces button { width: 60px; height: 60px; }
-  .tabs { gap: 4px; } .tabs button { padding: 6px 9px; }
-  .name input { width: 4.6em; }
-  .acts .btn.big { padding: 8px 16px; font-size: 1.05rem; }
-  .tray .btn { flex: 1 1 40%; padding: 8px; }
+.m-only { display: none !important; }
+@media (max-width: 900px) {
+  .play { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .sheet { padding: 20px 20px 24px; justify-content: flex-start; gap: 12px; }
+  .side { border-left: 0; border-top: 1px solid var(--margin); box-shadow: inset 0 2px 0 var(--paper), inset 0 3px 0 var(--margin); padding: 24px 20px; gap: 16px; }
+  .call { font-size: 24px; }
+  .past { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+  .past .row > small, .now > small { display: none; }
+  .past .grid { --z: min(28px, var(--h)); }
+  .now .grid { --z: min(132px, calc((100cqw - 4px) / var(--n))); }
+  .sheet.panel .now .grid { --z: min(64px, calc((100cqw - 4px) / var(--n))); }
+  .goal { margin-top: 4px; gap: 12px; }
+  .goal .grid { --z: 40px; }
+  .row > small { width: auto; }
+  .bads, .jamo, .win .route h2 { padding-left: 0; }
+  .side .people { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px 20px; max-height: none; }
+  .person { gap: 8px; }
+  .side .person .case { width: 28px; }
+  .side .person[aria-current] .case { width: 56px; }
+  .side .person .pencil { transform: translateX(-60px); }
+  .side .person[aria-current] .pencil { transform: translateX(-32px); }
+  .jamo-open { padding-bottom: 80px; }
+  .jamo-open .acts { position: fixed; inset: auto 0 0; z-index: 2; flex-wrap: nowrap; padding: 12px 20px; background: var(--paper); border-top: 1px solid var(--line); }
+  .jamo-open .acts .btn { flex: 1 1 auto; padding: 8px 10px; font-size: 16px; }
+  .person.fresh .pencil { animation: none; }
+  .tools { padding-top: 16px; }
+  .win .side { order: -1; border: 0; box-shadow: none; }
+  .win .past { display: grid; }
+  .win .past .row > small { display: block; width: 64px; }
+  .win .past .grid { --z: min(40px, var(--h)); }
+  .stamp { width: 168px; margin: 0; }
+  .win .acts { flex-direction: row; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+@media (max-width: 600px) {
+  .page { padding: 32px 20px 56px; }
+  .title .grid, .wait .title .grid { --z: calc((100vw - 42px) / var(--n)); }
+  .title .home { --n: 5 !important; }
+  .home > :nth-child(n + 7) { border-top: 1px solid var(--grid); }
+  .home > :nth-child(7) { box-shadow: none; }
+  .d-only { display: none !important; }
+  .m-only { display: grid !important; }
+  .lobby .grid { --z: calc((100vw - 42px) / 5); }
+  .example { gap: 6px; width: 100%; }
+  .example .grid { --z: calc((100vw - 98px) / 12); }
+  .example .arrow { width: 14px; }
+  .modes { margin-top: 32px; }
+  .modes button { padding: 12px; font-size: 15px; }
+  .modes b { font-size: 18px; gap: 8px; }
+  .section { margin-top: 40px; }
+  .tabs { gap: 0 20px; }
+  .acts .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -255,34 +301,22 @@ const EXTRA = "사용 응용 응답 응원 자랑 자유 공개 소개 소망 �
 
 <script>
 const $app = document.getElementById("app");
-// 학용품 친구들: [이름, 바탕색, 글자색, 몸, 얼굴 가운데 y]
-const FACES = [
-  ["연필", "#f2c230", "#1b2a33", '<path fill="#f2c230" d="M19 24 32 5l13 19v32q0 4-4 4H23q-4 0-4-4z"/><path fill="#f8e0bf" d="M19 24 32 5l13 19q-6-4-13 0-7-4-13 0z"/><path fill="#1b2a33" d="m28 11 4-6 4 6z"/>', 37],
-  ["지우개", "#8ec5f4", "#1b2a33", '<rect fill="#fff" x="9" y="13" width="46" height="42" rx="9"/><path fill="#8ec5f4" d="M9 41h46v5q0 9-9 9H18q-9 0-9-9z"/>', 25],
-  ["크레용", "#cf2338", "#fff", '<path fill="#f0707f" d="m24 21 4-15h8l4 15z"/><rect fill="#e0455a" x="18" y="20" width="28" height="40" rx="4"/><path d="M18 53h28"/>', 33],
-  ["자석", "#1d55b5", "#fff", '<path fill="#4b86e0" d="M9 56V29a23 23 0 0 1 46 0v27H41V33a9 9 0 0 0-18 0v23z"/><path fill="#fff" d="M9 46h14v10H9zM41 46h14v10H41z"/>', 15],
-  ["풀", "#2f7f53", "#fff", '<rect fill="#fff" x="21" y="5" width="22" height="18" rx="5"/><rect fill="#57b07e" x="15" y="20" width="34" height="40" rx="7"/><path d="M15 52h34"/>', 33],
-  ["자", "#f09a4a", "#1b2a33", '<rect fill="#f6b06c" x="16" y="4" width="32" height="56" rx="5"/><path d="M16 12h6M16 20h4M16 28h6M16 36h4M16 44h6M16 52h4"/>', 28],
-  ["공책", "#7a58b5", "#fff", '<rect fill="#a385d8" x="10" y="6" width="44" height="53" rx="6"/><path d="M19 6v53"/>', 28],
-  ["쪽지", "#f3a6bd", "#1b2a33", '<path fill="#f8bccd" d="M9 10h46v32L42 56H9z"/><path fill="#e88aa6" d="M55 42H42v14z"/>', 26]
-];
-const faceAt = i => FACES[i] || FACES[0];
-function face(i, cls = "") {
-  const [, , , body, y] = faceAt(i), x = i === 5 || i === 6 ? 35 : 32;
-  return `<svg class="face ${cls}" viewBox="0 0 64 64" aria-hidden="true" stroke="#1b2a33" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" fill="none">${body}<g fill="#fff" stroke-width="2"><circle cx="${x - 7}" cy="${y}" r="5"/><circle cx="${x + 7}" cy="${y}" r="5"/></g><g fill="#1b2a33" stroke="none"><circle cx="${x - 6}" cy="${y + 1}" r="2.3"/><circle cx="${x + 6}" cy="${y + 1}" r="2.3"/></g>${i === 3 ? "" : `<path d="M${x - 4} ${y + 9}q4 4.5 8 0"/>`}</svg>`;
-}
-const styleOf = i => `--c:${faceAt(i)[1]};--t:${faceAt(i)[2]}`;
-const magnet = (name, f, o = {}) => `<span class="magnet ${o.off ? "off" : ""}" style="${styleOf(f)}" ${o.now ? 'aria-current="true"' : ""}>${face(f)}${esc(name)}${o.me ? " (나)" : ""}${o.more || ""}</span>`;
+// 색연필: [이름, 색]. 빨강은 채점 펜이 쓰므로 뺐다
+const PENCILS = [["파란", "#1d57b8"], ["초록", "#1b7a45"], ["주황", "#bb5200"], ["보라", "#7442a8"], ["청록", "#0b7285"], ["분홍", "#bb2f74"], ["갈색", "#7b4c28"], ["올리브색", "#656b10"]];
+const pencilAt = i => PENCILS[i] || PENCILS[0];
+const styleOf = i => `--c:${pencilAt(i)[1]}`;
+const pencil = i => `<svg class="pencil" style="${styleOf(i)}" viewBox="0 0 88 14" aria-hidden="true"><path fill="#ecd0a6" d="M60 0 84 6v2L60 14z"/><path fill="#d9b583" d="M60 9.5 84 7.5V8L60 14z"/><path fill="currentColor" d="M77 4.2 87 7 77 9.8q1.5-2.8 0-5.6z"/><path fill="currentColor" d="M0 1q0-1 1-1h61q4 2.3 0 4.7 5 2.3 0 4.6 4 2.4 0 4.7H1q-1 0-1-1z"/><path fill="#fff" opacity=".28" d="M0 1q0-1 1-1h61q4 2.3 0 4.7H0z"/><path fill="#000" opacity=".2" d="M0 9.3h62q4 2.4 0 4.7H1q-1 0-1-1z"/><path fill="#fff" opacity=".85" d="M5 0h2v14H5z"/></svg>`;
+const person = (name, f, o = {}) => `<li class="person ${o.off ? "off" : ""} ${o.fresh ? "fresh" : ""}" ${o.now ? 'aria-current="true"' : ""}><span class="case">${pencil(f)}</span><b>${esc(name)}${o.me ? " (나)" : ""}</b>${o.more || ""}</li>`;
 
-// 플라스틱 글자 자석
-const PLASTIC = [["#dd2c44", "#94152a"], ["#1f66d6", "#123f8a"], ["#1e8f52", "#0f5730"], ["#e0690f", "#94420a"], ["#8148bf", "#522a80"]];
-const mag = (c, i) => `<span class="mag" style="--m:${PLASTIC[i % 5][0]};--d:${PLASTIC[i % 5][1]};--r:${[-5, 3, -2, 5, -3, 2, 4][i % 7]}deg">${c}</span>`;
-const title = t => { let n = 0; return `<h1 class="title" aria-label="${t}">${t.split(" ").map(w => `<span aria-hidden="true">${[...w].map(c => mag(c, n++)).join("")}</span>`).join("")}</h1>`; };
+// 글자 칸. at 자리 글자만 color로 쓴다
+const grid = (w, { cls = "", at = -1, color = "var(--red)", mark = "" } = {}) => `<span class="grid ${cls}" style="--n:${[...w].length}">${[...w].map((c, i) => i === at ? `<i style="color:${color}">${esc(c)}${mark}</i>` : `<i>${esc(c)}</i>`).join("")}</span>`;
+const title = t => `<h1 class="title" aria-label="${t}">${grid(t)}</h1>`;
+const ARROW = '<svg class="arrow" viewBox="0 0 20 12" aria-hidden="true"><path d="M1 6h17M13.5 1.5 18 6l-4.5 4.5"/></svg>';
 
 // 펜 표시. 같은 표시를 다시 그릴 때는 움직이지 않는다
 const PEN = {
   ring: '<path pathLength="1" d="M62 7C34 2 7 20 6 49c-1 30 24 46 49 44 27-2 42-23 39-47C91 20 66 3 38 9"/>',
-  marker: '<path pathLength="1" d="M6 54 95 47"/><path pathLength="1" d="M8 72 93 68"/>',
+  marker: '<path pathLength="1" d="M8 62 92 56"/>',
   strike: '<path pathLength="1" vector-effect="non-scaling-stroke" d="M2 58C30 44 62 64 98 42"/>'
 };
 const drawn = {};
@@ -291,8 +325,8 @@ function pen(kind, key) {
   return `<svg class="pen ${kind} ${still ? "still" : ""}" viewBox="0 0 100 100" ${kind === "strike" ? 'preserveAspectRatio="none"' : ""} aria-hidden="true">${PEN[kind]}</svg>`;
 }
 const hintMark = (g, i) => g.hint && g.edit == null && diff(word(g), g.hint)[0] === i ? pen("marker", g.hint) : "";
-const caller = g => { const k = g.turn + "," + g.hist.length, hop = drawn.turn !== k; drawn.turn = k; return face(faceOf(g, g.turn), hop ? "hop" : ""); };
 const faceOf = (g, i) => g.faces?.[i] ?? i % 8;
+const inkOf = (g, by) => by == null ? "var(--red)" : pencilAt(faceOf(g, by))[1];
 const CHO = [..."ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"];
 const JUNG = [..."ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"];
 const JONG = ["없음", ..."ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"];
@@ -345,33 +379,34 @@ function render(focus) {
 
 function homeView() {
   const room = !!joinCode || S.mode === "room";
-  return `<div class="board">
-    ${title("한 글자씩 바꾸기")}
-    <p class="lead">돌아가며 한 글자만 바꿔서 시작 말을 목표 말로 만들어요. 바꾼 말이 말이 되는지는 다 함께 정해요.</p>
+  return `<div class="page">
+    <h1 class="title" aria-label="한 글자씩 바꾸기"><span class="grid home" style="--n:9" aria-hidden="true"><i>한</i><i></i><i>글</i><i>자</i><i>씩</i><i class="d-only"></i><i>바</i><i>꾸</i><i>기</i><i class="m-only"></i><i class="m-only"></i></span></h1>
+    <div class="intro"><p>돌아가며 한 글자만 바꿔서 시작 말을 목표 말로 만들어요. 바꾼 말이 말이 되는지는 다 함께 정해요.</p>
+      <div class="example" role="img" aria-label="보기: 학교가자, 학교가다, 선교가다">${grid("학교가자")}${ARROW}${grid("학교가다", { at: 3, color: PENCILS[0][1] })}${ARROW}${grid("선교가다", { at: 0, color: PENCILS[1][1] })}</div></div>
     ${joinCode ? "" : `<div class="modes">
       <button data-do="mode" data-v="one" aria-pressed="${!room}"><b>기기 하나로</b>한 화면을 보며 돌아가며 해요</button>
       <button data-do="mode" data-v="room" aria-pressed="${room}"><b>각자 기기로</b>방 번호로 모여서 투표해요</button></div>`}
     ${room ? roomForm() : `<section class="section"><h2>누가 하나요?</h2>
       <div class="names">
-        ${S.names.map((n, i) => `<div class="name" style="${styleOf(S.faces[i] ?? i % 8)}"><button class="swap" data-do="face" data-v="${i}" aria-label="${i + 1}번 캐릭터 바꾸기, 지금은 ${faceAt(S.faces[i] ?? i % 8)[0]}">${face(S.faces[i] ?? i % 8)}</button>
+        ${S.names.map((n, i) => { const f = S.faces[i] ?? i % 8; return `<div class="name"><button class="swap" data-do="face" data-v="${i}" aria-label="${i + 1}번 색연필 바꾸기, 지금은 ${pencilAt(f)[0]} 색연필">${pencil(f)}</button>
           <input data-name="${i}" value="${esc(n)}" maxlength="8" placeholder="${i + 1}번" aria-label="${i + 1}번 이름" autocomplete="off">
-          <button data-do="delName" data-v="${i}" aria-label="${i + 1}번 빼기" ${S.names.length < 2 ? "disabled" : ""}>×</button></div>`).join("")}
-        ${S.names.length < 8 ? `<button class="btn" data-do="addName">사람 추가</button>` : ""}
+          <button data-do="delName" data-v="${i}" aria-label="${i + 1}번 빼기" ${S.names.length < 2 ? "disabled" : ""}>×</button></div>`; }).join("")}
       </div>
-    <p class="lead">그림을 누르면 다른 친구로 바뀌어요.</p></section>${puzzleSection()}`}</div>`;
+      <p class="hintline">바꾼 글자가 내 색연필 색으로 남아요. 색연필을 누르면 색이 바뀌어요.</p>
+      ${S.names.length < 8 ? `<div class="row-btns"><button class="btn" data-do="addName">사람 추가</button></div>` : ""}</section>${puzzleSection()}`}</div>`;
 }
 
 function roomForm() {
   return `<form class="section" id="roomForm">
-    <fieldset class="faces"><legend>내 캐릭터</legend>${FACES.map((f, i) => `<button type="button" data-do="myFace" data-v="${i}" aria-label="${f[0]}" aria-pressed="${i === S.myFace}">${face(i)}</button>`).join("")}</fieldset>
+    <fieldset class="faces"><legend>내 색연필</legend>${PENCILS.map((f, i) => `<button type="button" data-do="myFace" data-v="${i}" aria-label="${f[0]} 색연필" aria-pressed="${i === S.myFace}">${pencil(i)}</button>`).join("")}</fieldset>
     <div class="make"><label>내 이름<input name="n" value="${esc(S.myName)}" maxlength="8" autocomplete="off"></label>
       <label>방 번호<input name="c" value="${esc(joinCode)}" maxlength="5" inputmode="numeric" autocomplete="off"></label>
       <button class="btn main">방에 들어가기</button></div>
     <p class="note" id="roomNote" role="status"></p>
-    ${joinCode ? `<button type="button" class="btn" data-do="noJoin">첫 화면으로</button>` : `<h2>방이 없다면 새로 만드세요</h2>
-    <div class="names"><button type="button" class="btn" data-do="makeRoom" data-v="play">방 만들고 나도 하기</button>
+    ${joinCode ? `<button type="button" class="btn" data-do="noJoin">첫 화면으로</button>` : `<h2 style="margin-top:24px">방이 없다면 새로 만드세요</h2>
+    <div class="row-btns"><button type="button" class="btn" data-do="makeRoom" data-v="play">방 만들고 나도 하기</button>
       <button type="button" class="btn" data-do="makeRoom" data-v="show">큰 화면용 방 만들기</button></div>
-    <p class="lead">큰 화면용은 선생님이 칠판에 띄울 때 써요. 이름 없이 만들고, 놀이에는 끼지 않아요.</p>`}
+    <p class="hintline">큰 화면용은 선생님이 칠판에 띄울 때 써요. 이름 없이 만들고, 놀이에는 끼지 않아요.</p>`}
   </form>`;
 }
 
@@ -386,45 +421,61 @@ function puzzleSection() {
         <button class="btn main">문제 추가</button></form><p class="note" id="note" role="status"></p>` : ""}
       <ul class="puzzles">${list.map((p, i) => {
         const w = p.split(" ");
-        return `<li><button class="pick" data-do="start" data-v="${i}"><b>${w[0]}</b><span aria-label="에서">→</span><b class="goal">${w[w.length - 1]}</b>${mine ? "" : `<small>예시 ${w.length - 1}번</small>`}</button>${mine ? `<button class="del" data-do="delPuzzle" data-v="${i}">삭제</button>` : ""}</li>`;
+        return `<li><button class="pick" data-do="start" data-v="${i}" aria-label="${w[0]}에서 ${w[w.length - 1]}${mine ? "" : `, 예시는 ${w.length - 1}번`}"><b>${w[0]}</b>${ARROW}<b>${w[w.length - 1]}</b>${mine ? "" : `<small>예시 ${w.length - 1}번</small>`}</button>${mine ? `<button class="del" data-do="delPuzzle" data-v="${i}">삭제</button>` : ""}</li>`;
       }).join("")}</ul>
       ${mine && !list.length ? `<p class="empty">글자 수가 같은 두 낱말을 적으면 여기에 문제가 생겨요.</p>` : ""}
     </section>`;
 }
 
-function trail(hist, withNames, bad = []) {
-  return `<ol class="trail" aria-label="지나온 말">${hist.map(h => `<li>${[...h.w].map((c, i) => i === h.i ? `<i>${esc(c)}</i>` : esc(c)).join("")}${withNames && h.by != null ? `<small>${esc(player(h.by))}</small>` : ""}</li>`).join("")}${bad.map((w, i) => `<li class="bad" aria-label="인정받지 못한 말 ${esc(w)}">${esc(w)}${i === bad.length - 1 ? pen("strike", hist.length + w) : pen("strike", drawn.strike)}</li>`).join("")}</ol>`;
+// 지나온 말을 위에서 아래로 쌓는다. 바꾼 글자는 바꾼 사람의 색
+const rowName = (g, h, k) => h.by != null ? esc(g.players[h.by]) : k ? "" : "시작";
+const ladder = (g, hist, size) => `<ol class="past" style="--h:${size}px" aria-label="지나온 말">${hist.map((h, k) => `<li class="row"><small>${rowName(g, h, k)}</small>${grid(h.w, { at: h.i ?? -1, color: inkOf(g, h.by) })}</li>`).join("")}</ol>`;
+
+// 두 방식이 함께 쓰는 놀이 화면
+function board(g, { cells, call, acts, msg, people, tools, panel }) {
+  // 말이 되는지 묻는 동안에는 바로 앞 말도 남겨 견주어 보게 한다
+  const past = g.judge ? g.hist : g.hist.slice(0, -1), last = g.hist[g.hist.length - 1], bad = g.bad || [];
+  const key = g.turn + "," + g.hist.length, fresh = drawn.turn !== key;
+  drawn.turn = key;
+  return `<div class="play ${panel ? "jamo-open" : ""}" style="${styleOf(faceOf(g, g.turn))}">
+    <section class="sheet ${panel ? "panel" : ""}">
+      ${past.length ? ladder(g, past, past.length < 4 ? 56 : past.length < 7 ? 44 : 36) : ""}
+      <div class="row now"><small>${g.edit != null ? esc(g.players[g.turn]) : rowName(g, last, past.length)}</small><div class="grid cells" style="--n:${last.w.length}">${cells}</div></div>
+      ${bad.length ? `<ul class="bads">${bad.map((w, i) => `<li aria-label="인정받지 못한 말 ${esc(w)}">${esc(w)}${pen("strike", i === bad.length - 1 ? g.hist.length + w : drawn.strike)}</li>`).join("")}</ul>` : ""}
+      ${panel ? jamoView() : ""}
+      <div class="row goal"><small>목표</small>${grid(g.goal, { cls: "trace" })}</div>
+    </section>
+    <aside class="side">
+      <p class="call" id="call" tabindex="-1">${call}</p>
+      <div class="acts">${acts}</div>
+      <p class="msg" id="msg" role="status">${esc(msg || "")}</p>
+      <ul class="people" aria-label="차례">${g.players.map((p, i) => person(p, faceOf(g, i), { now: i === g.turn, fresh: fresh && i === g.turn, ...people?.(i) })).join("")}</ul>
+      <div class="tools">${tools}</div>
+    </aside></div>`;
 }
+const writeActs = g => `<button class="btn big main" data-do="done" id="done" ${isSyl(g.val) ? "" : "disabled"}>다 썼어요</button><button class="btn big" data-do="cancel">취소</button><button class="btn big" data-do="panel" aria-pressed="${!!g.panel}">${g.panel ? "조합판 닫기" : "글자 조합판"}</button>`;
+const VOTE = `<button class="btn big main" data-do="yes">인정</button><button class="btn big" data-do="no">다시 쓰기</button>`;
+const inkCell = (g, i, c) => `<input class="cell" id="ink" value="${esc(g.val)}" placeholder="${esc(c)}" aria-label="${i + 1}번째 새 글자" autocomplete="off" autocapitalize="off" spellcheck="false" ${g.panel ? 'inputmode="none"' : ""}>`;
+const judgeCell = g => `<button class="cell" style="color:var(--c)" disabled>${pen("ring", g.hist.length + tried(g))}<b>${esc(g.val)}</b></button>`;
 
 function playView() {
-  const g = G(), w = [...word()], last = g.hist[g.hist.length - 1], who = esc(player(g.turn));
-  const editing = g.edit != null;
-  const call = g.judge ? `‘${tried()}’, 말이 되나요?`
-    : editing ? `${who}, ‘${w[g.edit]}’ 대신 쓸 글자를 적어 주세요`
-    : `${who} 차례! 바꿀 글자를 누르세요`;
-  const cells = w.map((c, i) => {
-    if (g.judge) return `<button class="cell ${i === g.edit ? "new" : ""}" disabled>${i === g.edit ? pen("ring", g.hist.length + tried()) : ""}<b>${i === g.edit ? g.val : c}</b></button>`;
-    if (i === g.edit) return `<input class="cell" id="ink" value="${esc(g.val)}" placeholder="${c}" aria-label="${i + 1}번째 새 글자" autocomplete="off" autocapitalize="off" spellcheck="false" ${g.panel ? 'inputmode="none"' : ""}>`;
-    return `<button class="cell ${!editing && i === last.i ? "new" : ""}" data-do="edit" data-v="${i}" aria-label="${i + 1}번째 글자 ${c} 바꾸기">${hintMark(g, i)}<b>${c}</b></button>`;
-  }).join("");
-  const acts = g.judge ? `<button class="btn big main" data-do="yes">인정</button><button class="btn big" data-do="no">다시 쓰기</button>`
-    : editing ? `<button class="btn big main" data-do="done" id="done" ${isSyl(g.val) ? "" : "disabled"}>다 썼어요</button><button class="btn big" data-do="cancel">취소</button><button class="btn big" data-do="panel" aria-pressed="${!!g.panel}">${g.panel ? "조합판 닫기" : "글자 조합판"}</button>` : "";
-  return `<div class="board">
-    <div class="top"><p class="route">${g.hist[0].w} → <b>${g.goal}</b></p>
-      <div class="magnets turns">${g.players.map((p, i) => magnet(p, faceOf(g, i), { now: i === g.turn })).join("")}</div></div>
-    <p class="call" id="call" tabindex="-1">${caller(g)}<span>${call}</span></p>
-    <div class="cells ${editing && !g.judge && g.panel ? "small" : ""}" style="--n:${w.length}">${cells}</div>
-    <div class="acts">${acts}</div>
-    ${editing && !g.judge && g.panel ? jamoView() : ""}
-    <p class="msg" id="msg" role="status">${esc(g.msg || "")}</p>
-    ${trail(g.hist, false, g.bad)}
-  </div>
-  <div class="tray">
-    <button class="btn" data-do="undo" ${g.hist.length < 2 || editing ? "disabled" : ""}>되돌리기</button>
-    <button class="btn" data-do="hint" ${editing ? "disabled" : ""}>힌트</button>
-    <button class="btn" data-do="pass" ${g.players.length < 2 || editing ? "disabled" : ""}>차례 넘기기</button>
-    <button class="btn" data-do="home">그만하기</button>
-  </div>`;
+  const g = G(), last = g.hist[g.hist.length - 1], who = esc(player(g.turn)), editing = g.edit != null;
+  return board(g, {
+    call: g.judge ? `‘${tried()}’, 말이 되나요?`
+      : editing ? `${who}, ‘${word()[g.edit]}’ 대신 쓸 글자를 적어 주세요`
+      : `${who} 차례예요.<br>바꿀 글자를 누르세요`,
+    cells: [...word()].map((c, i) => {
+      if (g.judge) return i === g.edit ? judgeCell(g) : `<button class="cell" disabled><b>${c}</b></button>`;
+      if (i === g.edit) return inkCell(g, i, c);
+      return `<button class="cell" ${!editing && i === last.i ? `style="color:${inkOf(g, last.by)}"` : ""} data-do="edit" data-v="${i}" aria-label="${i + 1}번째 글자 ${c} 바꾸기">${hintMark(g, i)}<b>${c}</b></button>`;
+    }).join(""),
+    acts: g.judge ? VOTE : editing ? writeActs(g) : "",
+    msg: g.msg, panel: editing && !g.judge && g.panel,
+    tools: `<button class="btn" data-do="hint" ${editing ? "disabled" : ""}>힌트</button>
+      <button class="btn" data-do="pass" ${g.players.length < 2 || editing ? "disabled" : ""}>차례 넘기기</button>
+      <button class="btn" data-do="undo" ${g.hist.length < 2 || editing ? "disabled" : ""}>되돌리기</button>
+      <button class="btn" data-do="home">그만하기</button>`
+  });
 }
 
 function parts() {
@@ -435,25 +486,34 @@ function parts() {
 function jamoView() {
   const now = parts();
   return `<div class="jamo">${[["첫소리", CHO], ["가운뎃소리", JUNG], ["받침", JONG]].map(([name, list], r) =>
-    `<div role="group" aria-label="${name}"><span>${name}</span>${list.map((j, i) => `<button data-do="jamo" data-v="${r},${i}" aria-pressed="${now[r] === i}" ${j.length > 1 ? 'class="word"' : ""}>${j.length > 1 ? j : mag(j, i + r * 2)}</button>`).join("")}</div>`).join("")}</div>`;
+    `<div role="group" aria-label="${name}"><span>${name}</span><p>${list.map((j, i) => `<button data-do="jamo" data-v="${r},${i}" aria-pressed="${now[r] === i}" ${j.length > 1 ? 'class="word"' : ""}>${j}</button>`).join("")}</p></div>`).join("")}</div>`;
 }
+
+// 공책 검사 도장. 테두리는 꽃잎 열두 장
+const PETALS = (() => {
+  const step = Math.PI / 6, at = k => `${(100 + 82 * Math.cos(k * step)).toFixed(1)} ${(100 + 82 * Math.sin(k * step)).toFixed(1)}`;
+  return "M" + at(0) + [...Array(12).keys()].map(k => `A23 23 0 0 1 ${at(k + 1)}`).join("") + "z";
+})();
+const STAMP = `<svg class="stamp" viewBox="0 0 200 200" role="img" aria-label="참 잘했어요" fill="none" stroke="currentColor"><path stroke-width="5" d="${PETALS}"/><circle cx="100" cy="100" r="72" stroke-width="2"/><g fill="currentColor" stroke="none" text-anchor="middle" style="font-family:var(--word);font-weight:700"><text x="100" y="90" font-size="46">참</text><text x="100" y="132" font-size="33">잘했어요</text></g></svg>`;
 
 function winView() {
   const g = G(), n = g.hist.length - 1, ex = g.path ? g.path.length - 1 : 0;
-  const more = !ex ? "" : n < ex ? ` 예시보다 ${ex - n}번 빨라요!` : n === ex ? " 예시와 같은 횟수예요." : ` 예시는 ${ex}번이에요.`;
-  return `<div class="board win">
-    <p class="stamp">성공!</p>
-    <div class="party">${g.players.map((p, i) => face(faceOf(g, i))).join("")}</div>
-    <h1 class="word">${esc(g.goal)}</h1>
-    <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${g.hints ? ` 힌트는 ${g.hints}번 썼어요.` : ""}</p>
-    ${trail(g.hist, true)}
-    ${g.showPath ? `<p class="msg">예시 길</p>${trail(g.path.map((w, i) => ({ w, i: i ? diff(g.path[i - 1], w)[0] : null })))}` : ""}
-    ${R && !R.host ? `<p class="msg">방장이 다음 문제를 고를 때까지 기다려 주세요.</p>` : ""}
-    <div class="acts">
-      ${R && !R.host ? `<button class="btn" data-do="close">나가기</button>` : `<button class="btn main" data-do="home">다른 문제 고르기</button>
-      <button class="btn" data-do="again">같은 문제 다시</button>`}
-      ${g.path && !g.showPath ? `<button class="btn" data-do="path">예시 길 보기</button>` : ""}
-    </div></div>`;
+  const more = !ex ? "" : n < ex ? ` 예시보다 ${ex - n}번 빨라요.` : n === ex ? " 예시와 같은 횟수예요." : ` 예시는 ${ex}번이에요.`;
+  return `<div class="play win">
+    <section class="sheet">
+      <div class="route">${ladder(g, g.hist, n < 7 ? 64 : n < 10 ? 52 : 40)}</div>
+      ${g.showPath ? `<div class="route"><h2>예시 길</h2>${ladder(g, g.path.map((w, i) => ({ w, i: i ? diff(g.path[i - 1], w)[0] : null })), 40)}</div>` : ""}
+    </section>
+    <aside class="side">${STAMP}
+      <div><h1 class="call">${esc(g.goal)}</h1>
+      <p class="sum" id="call" tabindex="-1">${n}번 만에 도착했어요.${more}${g.hints ? ` 힌트는 ${g.hints}번 썼어요.` : ""}</p></div>
+      ${R && !R.host ? `<p class="msg">방장이 다음 문제를 고를 때까지 기다려 주세요.</p>` : ""}
+      <div class="acts">
+        ${R && !R.host ? "" : `<button class="btn big main" data-do="home">다른 문제 고르기</button>
+        <button class="btn big" data-do="again">같은 문제 다시</button>`}
+        ${g.path && !g.showPath ? `<button class="btn big" data-do="path">예시 길 보기</button>` : ""}
+        ${R && !R.host ? `<button class="btn big" data-do="close">나가기</button>` : ""}
+      </div></aside></div>`;
 }
 
 /* ---------- 놀이 규칙 ---------- */
@@ -519,7 +579,7 @@ const DO = {
     $app.querySelectorAll(".faces button").forEach((b, i) => b.setAttribute("aria-pressed", i === S.myFace));
   },
   addName() {
-    S.faces[S.names.length] = [...FACES.keys()].find(i => !S.faces.slice(0, S.names.length).includes(i)) ?? 0;
+    S.faces[S.names.length] = [...PENCILS.keys()].find(i => !S.faces.slice(0, S.names.length).includes(i)) ?? 0;
     S.names.push(""); render(`[data-name="${S.names.length - 1}"]`); },
   delName(v) { S.names.splice(+v, 1); S.faces.splice(+v, 1); render(); },
   tab(v) { S.tab = v; render(`[data-v="${v}"]`); },

@@ -11,7 +11,7 @@ const banner = t => { $net.textContent = t; $net.hidden = !t; };
 const newCode = () => String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
 const newId = () => [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, "0")).join("");
 const cleanName = n => String(n ?? "").replace(/\s+/g, " ").trim().slice(0, 8);
-const cleanFace = f => Number.isInteger(f) && f >= 0 && f < FACES.length ? f : 0;
+const cleanFace = f => Number.isInteger(f) && f >= 0 && f < PENCILS.length ? f : 0;
 const formNote = t => { const n = document.getElementById("roomNote"); if (n) n.textContent = t; };
 
 function remember() {
@@ -135,7 +135,7 @@ function tally(now) {
   if (!now && !(n && (yes * 2 > n || no * 2 > n || yes + no === n))) return;
   const t = tried(g);
   g.votes = {};
-  if (yes >= no) { commit(g, onList()); g.msg = `‘${t}’ 인정!`; }
+  if (yes >= no) { commit(g, onList()); g.msg = `‘${t}’, 인정됐어요.`; }
   else { reject(g); g.tries++; g.msg = `‘${t}’${josa(t, "은", "는")} 인정받지 못했어요. 다른 글자를 써 보세요.`; }
 }
 
@@ -282,70 +282,60 @@ function receive(s) {
   render();
 }
 
-const memberList = () => (R.list || []).map((m, i) => magnet(m.name, m.face, { off: !m.on, me: m.me, more: R.host && !m.me ? `<button data-do="kick" data-v="${i}" aria-label="${esc(m.name)} 내보내기">×</button>` : "" })).join("")
-  || `<p class="empty">아직 아무도 없어요. 방 번호나 QR을 보여 주세요.</p>`;
+const memberList = () => (R.list || []).map((m, i) => person(m.name, m.face, { off: !m.on, me: m.me, more: R.host && !m.me ? `<button data-do="kick" data-v="${i}" aria-label="${esc(m.name)} 내보내기">×</button>` : "" })).join("")
+  || `<li class="empty">아직 아무도 없어요. 방 번호나 QR을 보여 주세요.</li>`;
 
 function roomView() {
   if (R.view) return R.view.won ? winView() : roomPlay();
   if (R.host) {
     const q = qrcode(0, "M");
     q.addData(HOME_URL + "?c=" + R.code); q.make();
-    return `<div class="board">
-      <div class="lobby"><div><h1>방 번호</h1><p class="code">${R.code}</p><p>QR을 찍거나, 첫 화면의 ‘각자 기기로’에서 방 번호를 넣으세요.</p></div>
+    return `<div class="page">
+      <div class="lobby"><div><h2>방 번호</h2><div role="img" aria-label="${[...R.code].join(" ")}">${grid(R.code)}</div><p>QR을 찍거나, 첫 화면의 ‘각자 기기로’에서 방 번호를 넣으세요.</p></div>
         <div class="qr">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div></div>
-      <section class="section"><h2>들어온 사람</h2><div class="magnets" id="members" aria-live="polite">${memberList()}</div><p class="note" id="roomNote" role="status"></p></section>
-      ${puzzleSection()}</div>
-      <div class="tray"><button class="btn" data-do="close">방 닫기</button></div>`;
+      <section class="section"><h2>들어온 사람</h2><ul class="people loose" id="members" aria-live="polite">${memberList()}</ul><p class="note" id="roomNote" role="status"></p></section>
+      ${puzzleSection()}
+      <div class="foot"><button class="btn" data-do="close">방 닫기</button></div></div>`;
   }
   const inside = R.phase === "lobby";
-  return `<div class="board wait">${title(inside ? "들어왔어요" : "들어가는 중")}
+  return `<div class="page wait">${title(inside ? "들어왔어요" : "들어가는중")}
     <p>${inside ? "방장이 문제를 고르면 시작해요." : `방 번호 ${esc(R.code)}`}</p>
-    ${inside ? `<div class="magnets" id="members">${memberList()}</div>
+    ${inside ? `<ul class="people loose" id="members">${memberList()}</ul>
     <ol class="how">
-      <li><span class="draw">학교가<b>자${pen("ring", "how")}</b></span>내 차례에 글자 하나를 골라요</li>
-      <li><span class="draw">학교가<b style="color:var(--red)">다</b></span>말이 되는 새 글자를 써요</li>
-      <li><span class="draw">${face(R.face)}<span class="yes">인정</span><span class="no">다시 쓰기</span></span>친구 차례에는 투표해요</li>
-    </ol>` : ""}</div>
-    <div class="tray"><button class="btn" data-do="close">나가기</button></div>`;
+      <li><span class="draw">${grid("학교가자", { at: 3, color: "var(--ink)", mark: pen("ring", "how") })}</span>내 차례에 글자 하나를 골라요</li>
+      <li><span class="draw">${grid("학교가다", { at: 3, color: pencilAt(R.face)[1] })}</span>말이 되는 새 글자를 써요</li>
+      <li><span class="draw"><span class="fake main">인정</span><span class="fake">다시 쓰기</span></span>친구 차례에는 투표해요</li>
+    </ol>` : ""}
+    <div class="foot"><button class="btn" data-do="close">나가기</button></div></div>`;
 }
 
 function roomPlay() {
-  const g = R.view, w = [...word(g)], last = g.hist[g.hist.length - 1], who = esc(g.players[g.turn]);
-  const mine = myTurn(), writing = mine && !g.judge && g.edit != null;
-  const call = g.judge ? `‘${esc(tried(g))}’, 말이 되나요?`
-    : writing ? `‘${esc(w[g.edit])}’ 대신 쓸 글자를 적어 주세요`
-    : mine ? "내 차례! 바꿀 글자를 누르세요"
-    : g.edit != null ? `${who}, 새 글자를 쓰는 중` : `${who} 차례예요`;
-  const cells = w.map((c, i) => {
-    if (g.judge && i === g.edit) return `<button class="cell new" disabled>${pen("ring", g.hist.length + tried(g))}<b>${esc(g.val)}</b></button>`;
-    if (writing && i === g.edit) return `<input class="cell" id="ink" value="${esc(g.val)}" placeholder="${esc(c)}" aria-label="${i + 1}번째 새 글자" autocomplete="off" autocapitalize="off" spellcheck="false" ${g.panel ? 'inputmode="none"' : ""}>`;
-    const ghost = !g.judge && i === g.edit;
-    return `<button class="cell ${ghost ? "ghost" : g.edit == null && i === last.i ? "new" : ""}" data-do="edit" data-v="${i}" ${mine && !g.judge ? `aria-label="${i + 1}번째 글자 ${esc(c)} 바꾸기"` : "disabled"}>${hintMark(g, i)}<b>${esc(c)}</b></button>`;
-  }).join("");
-  const acts = g.canVote ? `<button class="btn big main" data-do="yes">인정</button><button class="btn big" data-do="no">다시 쓰기</button>`
-    : writing ? `<button class="btn big main" data-do="done" id="done" ${isSyl(g.val) ? "" : "disabled"}>다 썼어요</button><button class="btn big" data-do="cancel">취소</button><button class="btn big" data-do="panel" aria-pressed="${!!g.panel}">${g.panel ? "조합판 닫기" : "글자 조합판"}</button>` : "";
-  const msg = !g.judge ? g.msg
-    : g.nAll ? `${g.nAll}명 중 ${g.nVote}명이 투표했어요.`
-    : R.host ? "투표할 사람이 없어요. 아래 ‘투표 마치기’를 누르면 인정돼요." : "방장이 정할 때까지 기다려 주세요.";
-  const can = !g.judge && !writing;
-  return `<div class="board">
-    <div class="top"><p class="route">${esc(g.hist[0].w)} → <b>${esc(g.goal)}</b></p>
-      <div class="magnets turns">${g.players.map((p, i) => magnet(p, faceOf(g, i), { now: i === g.turn, off: !g.on[i], me: i === g.you })).join("")}</div></div>
-    <p class="call ${mine && !g.judge ? "mine" : ""}" id="call" tabindex="-1">${caller(g)}<span>${call}</span></p>
-    <div class="cells ${writing && g.panel ? "small" : ""}" style="--n:${w.length}">${cells}</div>
-    <div class="acts">${acts}</div>
-    ${writing && g.panel ? jamoView() : ""}
-    <p class="msg" id="msg" role="status">${esc(msg || "")}</p>
-    ${trail(g.hist, false, g.bad)}
-  </div>
-  <div class="tray">
-    ${R.host && g.judge ? `<button class="btn" data-do="finish">투표 마치기</button>` : ""}
-    ${R.host ? `<button class="btn" data-do="undo" ${can && g.hist.length > 1 ? "" : "disabled"}>되돌리기</button>` : ""}
-    ${R.host || mine ? `<button class="btn" data-do="hint" ${can ? "" : "disabled"}>힌트</button>
-    <button class="btn" data-do="pass" ${can && g.players.length > 1 ? "" : "disabled"}>차례 넘기기</button>` : ""}
-    <button class="btn" data-do="${R.host ? "home" : "close"}">${R.host ? "그만하기" : "나가기"}</button>
-    ${R.host ? `<span class="tag">방 번호 ${R.code}</span>` : ""}
-  </div>`;
+  const g = R.view, last = g.hist[g.hist.length - 1], who = esc(g.players[g.turn]);
+  const mine = myTurn(), writing = mine && !g.judge && g.edit != null, can = !g.judge && !writing;
+  return board(g, {
+    call: g.judge ? `‘${esc(tried(g))}’, 말이 되나요?`
+      : writing ? `‘${esc(word(g)[g.edit])}’ 대신 쓸 글자를 적어 주세요`
+      : mine ? "내 차례예요.<br>바꿀 글자를 누르세요"
+      : g.edit != null ? `${who}, 새 글자를 쓰는 중` : `${who} 차례예요`,
+    cells: [...word(g)].map((c, i) => {
+      if (g.judge && i === g.edit) return judgeCell(g);
+      if (writing && i === g.edit) return inkCell(g, i, c);
+      const ghost = !g.judge && i === g.edit;
+      return `<button class="cell ${ghost ? "ghost" : ""}" ${g.edit == null && i === last.i ? `style="color:${inkOf(g, last.by)}"` : ""} data-do="edit" data-v="${i}" ${mine && !g.judge ? `aria-label="${i + 1}번째 글자 ${esc(c)} 바꾸기"` : "disabled"}>${hintMark(g, i)}<b>${esc(c)}</b></button>`;
+    }).join(""),
+    acts: g.canVote ? VOTE : writing ? writeActs(g) : "",
+    msg: !g.judge ? g.msg
+      : g.nAll ? `${g.nAll}명 중 ${g.nVote}명이 투표했어요.`
+      : R.host ? "투표할 사람이 없어요. ‘투표 마치기’를 누르면 인정돼요." : "방장이 정할 때까지 기다려 주세요.",
+    panel: writing && g.panel,
+    people: i => ({ off: !g.on[i], me: i === g.you }),
+    tools: `${R.host && g.judge ? `<button class="btn" data-do="finish">투표 마치기</button>` : ""}
+      ${R.host || mine ? `<button class="btn" data-do="hint" ${can ? "" : "disabled"}>힌트</button>
+      <button class="btn" data-do="pass" ${can && g.players.length > 1 ? "" : "disabled"}>차례 넘기기</button>` : ""}
+      ${R.host ? `<button class="btn" data-do="undo" ${can && g.hist.length > 1 ? "" : "disabled"}>되돌리기</button>` : ""}
+      <button class="btn" data-do="${R.host ? "home" : "close"}">${R.host ? "그만하기" : "나가기"}</button>
+      ${R.host ? `<span class="tag">방 번호 ${R.code}</span>` : ""}`
+  });
 }
 
 function startRoom(start, goal, path) {
